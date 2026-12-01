@@ -21,7 +21,7 @@ class XmlRepairRestApplicationTest {
             XmlRepairRestApplication application = new XmlRepairRestApplication();
             assertDoesNotThrow(application::getExtensionControllerClasses);
         } finally {
-            NamedSettingsRegistry.INSTANCE.getAll().clear();
+            NamedSettingsRegistry.INSTANCE.clear();
         }
     }
 
@@ -32,7 +32,7 @@ class XmlRepairRestApplicationTest {
 
             assertDoesNotThrow(XmlRepairRestApplication::new);
         } finally {
-            NamedSettingsRegistry.INSTANCE.getAll().clear();
+            NamedSettingsRegistry.INSTANCE.clear();
         }
     }
 
