@@ -565,7 +565,7 @@ class XmlRepairPolarionServiceTest {
 
             assertFalse(polarionService.userAuthorizedForRepair("projectId"));
         } finally {
-            NamedSettingsRegistry.INSTANCE.getAll().clear();
+            NamedSettingsRegistry.INSTANCE.clear();
         }
     }
 
@@ -585,7 +585,7 @@ class XmlRepairPolarionServiceTest {
 
             assertTrue(polarionService.userAuthorizedForRepair("projectId"));
         } finally {
-            NamedSettingsRegistry.INSTANCE.getAll().clear();
+            NamedSettingsRegistry.INSTANCE.clear();
         }
     }
 
@@ -614,7 +614,7 @@ class XmlRepairPolarionServiceTest {
 
             assertTrue(polarionService.userAuthorizedForRepair("projectId"));
         } finally {
-            NamedSettingsRegistry.INSTANCE.getAll().clear();
+            NamedSettingsRegistry.INSTANCE.clear();
         }
     }
 
