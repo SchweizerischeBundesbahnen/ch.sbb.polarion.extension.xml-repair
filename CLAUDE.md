@@ -3,7 +3,7 @@
 ## Landmines & Non-Obvious Requirements
 
 ### Maven Settings
-Builds require `.mvn/settings.xml` (JFrog, GitHub Packages, Sonatype credentials via env vars). CI passes it with `-s .mvn/settings.xml`.
+Builds require `.mvn/settings.xml` (JFrog Artifactory credentials and GPG passphrase via env vars). CI passes it with `-s .mvn/settings.xml`.
 
 ### Polarion Dependencies
 You must extract dependencies from the Polarion installer using [polarion-artifacts-deployer](https://github.com/SchweizerischeBundesbahnen/polarion-artifacts-deployer) before the Maven build will work.
