@@ -5,7 +5,7 @@
     <parent>
         <groupId>ch.sbb.polarion.extensions</groupId>
         <artifactId>ch.sbb.polarion.extension.generic</artifactId>
-        <version>17.0.0</version>
+        <version>17.0.1</version>
     </parent>
 
     <artifactId>ch.sbb.polarion.extension.xml-repair</artifactId>
@@ -70,6 +70,7 @@
         <web.app.name>${maven-jar-plugin.Extension-Context}</web.app.name>
 
         <slf4j-api.version>2.0.20</slf4j-api.version>
+        <objenesis.version>3.6</objenesis.version>
 
     </properties>
 
@@ -92,6 +93,15 @@
             <groupId>com.polarion.usdp.persistence</groupId>
             <artifactId>usdp-persistence</artifactId>
             <version>${polarion.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- The tests need a real RichTextRenderingContext without running its constructor. Mockito
+             cannot mock that final class: instrumenting it needs Velocity, which is not on the test
+             classpath. Mockito 5.25 no longer brings Objenesis, so the tests declare it. -->
+        <dependency>
+            <groupId>org.objenesis</groupId>
+            <artifactId>objenesis</artifactId>
+            <version>${objenesis.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
