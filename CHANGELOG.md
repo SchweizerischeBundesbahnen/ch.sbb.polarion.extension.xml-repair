@@ -1,5 +1,27 @@
 # Changelog
 
+## [4.0.0](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/compare/v3.5.0...v4.0.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* the extension requires Polarion 2612.
+
+### Features
+
+* build against Polarion 2612 ([#385](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/385)) ([cead7b3](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/cead7b3b52b34647148f0aed6c4ac55a1df4a280)), closes [#378](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/378)
+
+
+### Bug Fixes
+
+* build on generic 17.0.1 ([#388](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/388)) ([2d18696](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/2d186965a79cad8ea574f04cd2c35e6e4c9d616e)), closes [#387](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/387)
+* **deps:** update dependency @vitejs/plugin-react to v6.3.1 ([#391](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/391)) ([80010fa](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/80010fa132438d55ec39a78ed55e1a8f4a516ec6))
+* **deps:** update dependency eslint-plugin-jsx-a11y-x to v0.2.1 ([#393](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/393)) ([90b9fac](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/90b9fac4165facce04e85031b3d25c60a2621c0e))
+* **deps:** update dependency globals to v17.15.0 ([#389](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/389)) ([9fb6b75](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/9fb6b756ca07b1806c75072fe96e1ace0c015249))
+* **deps:** update dependency playwright to v1.65.2 ([#390](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/390)) ([cfd1194](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/cfd119443f594f45db1cb4e473d76a1d716225b9))
+* **deps:** update dependency prettier to v3.10.2 ([#394](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/394)) ([a2f28da](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/a2f28da753357e735121655adcf0b9076267b2bb))
+* **deps:** update dependency vite to v8.4.1 ([#392](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/392)) ([569482f](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/569482f703a77804cf100934977b06861c74ebed))
+
 ## [3.5.0](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/compare/v3.4.0...v3.5.0) (2026-12-02)
 
 
