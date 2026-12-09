@@ -5,6 +5,7 @@ import ch.sbb.polarion.extension.generic.fields.model.FieldMetadata;
 import ch.sbb.polarion.extension.generic.test_extensions.PlatformContextMockExtension;
 import ch.sbb.polarion.extension.xml_repair.repairers.config.UserConfigs;
 import ch.sbb.polarion.extension.xml_repair.service.XmlRepairPolarionService;
+import ch.sbb.polarion.extension.xml_repair.service.model.DocumentLocation;
 import ch.sbb.polarion.extension.xml_repair.service.model.Issue;
 import ch.sbb.polarion.extension.xml_repair.service.model.IssueMetaInfo;
 import ch.sbb.polarion.extension.xml_repair.service.model.repair.RepairContext;
@@ -65,6 +66,11 @@ class RichTextDocumentLinksRepairerTest {
 
     private void exists(String project, String space, String name) {
         when(polarionService.isDocumentExists(project, space, name, null)).thenReturn(true);
+    }
+
+    private void resolvesTo(String space, String name, String newSpace, String newName) {
+        // Polarion resolves a location which no longer exists through its rename map
+        when(polarionService.findDocumentLocation(PROJECT, space, name, null)).thenReturn(new DocumentLocation(newSpace, newName));
     }
 
     private List<Issue> scan() {
@@ -280,6 +286,77 @@ class RichTextDocumentLinksRepairerTest {
 
         assertFalse(result.isSuccess());
         assertEquals(Set.of("Field 'description' is not of type Text."), result.getWarnings());
+    }
+
+    @Test
+    void scanReportsTheNewNameOfARenamedDocument() {
+        content(link("data-item-name=\"Spec\" data-space-name=\"Design\""));
+        resolvesTo("Design", "Spec", "Design", "Spec v2");
+
+        assertEquals("Broken link found: document 'Spec' does not exist in the space 'Design' of the project 'elibrary'. " +
+                "The document was renamed to 'Spec v2', the link can be fixed.", scan().getFirst().getDescription());
+        verify(polarionService, never()).findDocumentSpaces(anyString(), anyString());
+    }
+
+    @Test
+    void scanPrefersTheRenameMapToTheSearchByName() {
+        content(link("data-item-name=\"Spec\" data-space-name=\"Design\""));
+        resolvesTo("Design", "Spec", "Archive", "Spec");
+        when(polarionService.findDocumentSpaces(PROJECT, "Spec")).thenReturn(List.of("Archive", "Drafts"));
+
+        assertTrue(scan().getFirst().getDescription().endsWith("The document was moved to the space 'Archive', the link can be fixed."));
+    }
+
+    @Test
+    void repairPointsTheLinkToTheRenamedDocumentNotToAnotherOneOfTheOldName() {
+        String broken = link("data-item-name=\"Spec\" data-space-name=\"Design\"");
+        content(broken);
+        resolvesTo("Design", "Spec", "Design", "Spec v2");
+        // an unrelated document which carries the old name
+        when(polarionService.findDocumentSpaces(PROJECT, "Spec")).thenReturn(List.of("Archive"));
+
+        assertTrue(repair(broken).isSuccess());
+        verify(entity).setValue(FIELD, Text.html(link("data-item-name=\"Spec v2\" data-space-name=\"Design\"")));
+    }
+
+    @Test
+    void repairPointsTheLinkToTheDocumentMovedAndRenamed() {
+        String broken = link("data-item-name=\"Spec\" data-space-name=\"Design\"");
+        content(broken);
+        resolvesTo("Design", "Spec", "R&D", "R&D Spec");
+
+        assertTrue(repair(broken).isSuccess());
+        verify(entity).setValue(FIELD, Text.html(link("data-item-name=\"R&amp;D Spec\" data-space-name=\"R&amp;D\"")));
+    }
+
+    @Test
+    void repairAddsTheSpaceAndRenamesWhenTheLinkHasNoSpace() {
+        String broken = link("data-item-name=\"Spec\"");
+        content(broken);
+        resolvesTo("_default", "Spec", "Archive", "Spec v2");
+
+        assertTrue(repair(broken).isSuccess());
+        verify(entity).setValue(FIELD, Text.html(link("data-space-name=\"Archive\" data-item-name=\"Spec v2\"")));
+    }
+
+    @Test
+    void scanIgnoresTheLocationOfALinkPinnedToARevision() {
+        // at a revision Polarion returns the document as it was then, which says nothing about where it is now
+        content(link("data-item-name=\"Spec\" data-space-name=\"Design\" data-revision=\"42\""));
+        when(polarionService.findDocumentLocation(PROJECT, "Design", "Spec", "42")).thenReturn(new DocumentLocation("Archive", "Spec v2"));
+        when(polarionService.isDocumentExists(PROJECT, "Archive", "Spec v2", "42")).thenReturn(true);
+        when(polarionService.findDocumentSpaces(PROJECT, "Spec")).thenReturn(List.of());
+
+        assertTrue(scan().getFirst().getDescription().endsWith("The link cannot be fixed: document 'Spec' was not found in any other space of the project."));
+    }
+
+    @Test
+    void scanIgnoresAnIncompleteLocation() {
+        content(link("data-item-name=\"Spec\" data-space-name=\"Design\""));
+        resolvesTo("Design", "Spec", null, "Spec");
+        when(polarionService.findDocumentSpaces(PROJECT, "Spec")).thenReturn(List.of());
+
+        assertTrue(scan().getFirst().getDescription().endsWith("was not found in any other space of the project."));
     }
 
     @Test

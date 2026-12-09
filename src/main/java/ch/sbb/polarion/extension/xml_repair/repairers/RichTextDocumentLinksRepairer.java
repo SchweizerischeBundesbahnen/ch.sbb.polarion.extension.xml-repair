@@ -3,6 +3,7 @@ package ch.sbb.polarion.extension.xml_repair.repairers;
 import ch.sbb.polarion.extension.generic.fields.FieldType;
 import ch.sbb.polarion.extension.generic.fields.model.FieldMetadata;
 import ch.sbb.polarion.extension.generic.regex.RegexMatcher;
+import ch.sbb.polarion.extension.xml_repair.service.model.DocumentLocation;
 import ch.sbb.polarion.extension.xml_repair.service.model.IContext;
 import ch.sbb.polarion.extension.xml_repair.service.model.Issue;
 import ch.sbb.polarion.extension.xml_repair.service.model.IssueMetaInfo;
@@ -35,6 +36,7 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
 
     public static final String NAME = "Rich text: Broken Links to Documents";
 
+    // the space of a link which names none; Polarion's getModuleFolder() returns the same for a document in it
     static final String DEFAULT_SPACE = "_default";
     private static final String LINK = "link";
     private static final String GROUP_NAME = "documentName";
@@ -42,8 +44,10 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
     private static final String GROUP_PROJECT = "projectId";
     private static final String GROUP_REVISION = "revision";
     private static final String DATA_SPACE_NAME_TEMPLATE = "data-space-name=\"%s\"";
+    private static final String DATA_ITEM_NAME_TEMPLATE = "data-item-name=\"%s\"";
     private static final String DATA_ITEM_NAME_ANCHOR = "data-item-name=";
     private static final String CACHE_EXISTS_KEY = "DOCUMENT_EXISTS";
+    private static final String CACHE_LOCATION_KEY = "DOCUMENT_LOCATION";
     private static final String CACHE_SPACES_KEY = "DOCUMENT_SPACES";
     // A character no project, space or document name carries, so that the parts of a key cannot run into each other:
     // joined by '_', the space 'Design_A' with the document 'Spec' would share a key with 'Design' and 'A_Spec'.
@@ -69,7 +73,7 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
                             regexEngine.group(GROUP_PROJECT), regexEngine.group(GROUP_REVISION), entity);
                     if (!documentExists(context, link, link.space())) {
                         issues.add(new Issue(IssueMetaInfo.create(entity).set(FIELD_ID, fieldId).set(LINK, link.markup()), this,
-                                "%s %s".formatted(describeBrokenLink(link), describeRepairability(link, findOtherSpaces(context, link)))));
+                                "%s %s".formatted(describeBrokenLink(link), describeRepairability(context, link))));
                     }
                 });
             }
@@ -101,23 +105,20 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
                 return markup;
             }
             String rawSpace = regexEngine.group(GROUP_SPACE);
-            DocumentLink link = DocumentLink.from(markup, regexEngine.group(GROUP_NAME), rawSpace,
+            String rawName = regexEngine.group(GROUP_NAME);
+            DocumentLink link = DocumentLink.from(markup, rawName, rawSpace,
                     regexEngine.group(GROUP_PROJECT), regexEngine.group(GROUP_REVISION), entity);
             if (documentExists(context, link, link.space())) {
                 result.addWarning("The link is not broken any more: document '%s' exists in the space '%s'.".formatted(link.name(), link.space()));
                 return markup;
             }
-            List<String> otherSpaces = findOtherSpaces(context, link);
-            if (otherSpaces.size() != 1) {
-                result.addWarning(describeRepairability(link, otherSpaces));
+            DocumentLocation target = findRepairTarget(context, link);
+            if (target == null) {
+                result.addWarning(describeRepairability(context, link));
                 return markup;
             }
             result.setSuccess(true);
-            String newSpaceAttribute = DATA_SPACE_NAME_TEMPLATE.formatted(escapeAttribute(otherSpaces.getFirst()));
-            return rawSpace == null
-                    // there was no space provided - insert it before the attribute every such link has
-                    ? markup.replace(DATA_ITEM_NAME_ANCHOR, "%s %s".formatted(newSpaceAttribute, DATA_ITEM_NAME_ANCHOR))
-                    : markup.replace(DATA_SPACE_NAME_TEMPLATE.formatted(rawSpace), newSpaceAttribute);
+            return pointTo(markup, rawSpace, rawName, link, target);
         });
         if (result.isSuccess()) {
             entity.setValue(fieldId, text.isPlain() ? Text.plain(fixedHtml) : Text.html(fixedHtml));
@@ -133,8 +134,9 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
     @Override
     public String getDescription() {
         return "Finds links to documents in rich text (fields and the document body) and checks if the referenced document exists in the space the link names. " +
-                "Such a link breaks when the document is moved to another space. " +
-                "If the document is found in exactly one other space of the same project, the link is pointed to that space; " +
+                "Such a link breaks when the document is moved to another space or renamed. " +
+                "If Polarion knows the new location of the document, the link is pointed to it. " +
+                "Otherwise, if the document is found in exactly one other space of the same project, the link is pointed to that space; " +
                 "otherwise the link is reported as not repairable.";
     }
 
@@ -174,7 +176,59 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
                 link.name() + (link.revision() == null ? "" : (":" + link.revision())), link.space(), link.projectId());
     }
 
-    private String describeRepairability(DocumentLink link, List<String> otherSpaces) {
+    /**
+     * The location a repair points the link to, or null if the link cannot be fixed. Polarion's own answer comes
+     * first: it knows the new location of a document moved or renamed. Otherwise the only other space holding a
+     * document of that name.
+     */
+    private @Nullable DocumentLocation findRepairTarget(IContext context, DocumentLink link) {
+        DocumentLocation newLocation = findNewLocation(context, link);
+        if (newLocation != null) {
+            return newLocation;
+        }
+        List<String> otherSpaces = findOtherSpaces(context, link);
+        return otherSpaces.size() == 1 ? new DocumentLocation(otherSpaces.getFirst(), link.name()) : null;
+    }
+
+    /**
+     * The new location of the document, if Polarion resolves the link to a document moved or renamed meanwhile.
+     * Not for a link pinned to a revision: Polarion returns the document as it was then, not where it is now.
+     */
+    private @Nullable DocumentLocation findNewLocation(IContext context, DocumentLink link) {
+        if (link.revision() != null) {
+            return null;
+        }
+        String key = String.join(CACHE_KEY_SEPARATOR, CACHE_LOCATION_KEY, link.projectId(), link.space(), link.name(), String.valueOf(link.revision()));
+        DocumentLocation location = context.getAndCache(key, () -> context.polarionService().findDocumentLocation(link.projectId(), link.space(), link.name(), link.revision()));
+        if (location == null || location.space() == null || location.name() == null || location.equals(new DocumentLocation(link.space(), link.name()))) {
+            return null;
+        }
+        return location;
+    }
+
+    private String pointTo(String markup, @Nullable String rawSpace, String rawName, DocumentLink link, DocumentLocation target) {
+        String result = markup;
+        if (!target.name().equals(link.name())) {
+            result = result.replace(DATA_ITEM_NAME_TEMPLATE.formatted(rawName), DATA_ITEM_NAME_TEMPLATE.formatted(escapeAttribute(target.name())));
+        }
+        String newSpaceAttribute = DATA_SPACE_NAME_TEMPLATE.formatted(escapeAttribute(target.space()));
+        return rawSpace == null
+                // there was no space provided - insert it before the attribute every such link has
+                ? result.replace(DATA_ITEM_NAME_ANCHOR, "%s %s".formatted(newSpaceAttribute, DATA_ITEM_NAME_ANCHOR))
+                : result.replace(DATA_SPACE_NAME_TEMPLATE.formatted(rawSpace), newSpaceAttribute);
+    }
+
+    private String describeRepairability(IContext context, DocumentLink link) {
+        DocumentLocation newLocation = findNewLocation(context, link);
+        if (newLocation != null) {
+            if (newLocation.name().equals(link.name())) {
+                return "The document was moved to the space '%s', the link can be fixed.".formatted(newLocation.space());
+            }
+            return newLocation.space().equals(link.space())
+                    ? "The document was renamed to '%s', the link can be fixed.".formatted(newLocation.name())
+                    : "The document was moved to the space '%s' and renamed to '%s', the link can be fixed.".formatted(newLocation.space(), newLocation.name());
+        }
+        List<String> otherSpaces = findOtherSpaces(context, link);
         return switch (otherSpaces.size()) {
             case 0 -> "The link cannot be fixed: document '%s' was not found in any other space of the project.".formatted(link.name());
             case 1 -> "The document was found in the space '%s', the link can be fixed.".formatted(otherSpaces.getFirst());

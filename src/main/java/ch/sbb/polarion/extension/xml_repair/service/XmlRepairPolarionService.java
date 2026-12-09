@@ -431,13 +431,27 @@ public class XmlRepairPolarionService extends PolarionService {
         }
     }
 
-    @SuppressWarnings("java:S1166") // We do not log or rethrow exception by design.
     public boolean isDocumentExists(@NotNull String projectId, @NotNull String spaceId, @NotNull String documentName, @Nullable String revision) {
+        DocumentLocation location = findDocumentLocation(projectId, spaceId, documentName, revision);
+        if (revision != null) {
+            // Polarion opens a pinned link from the history of the document, even if it sat in another space at that revision
+            return location != null;
+        }
+        // a moved or renamed document comes back from its new location, while a link to the old one is broken all the same
+        return new DocumentLocation(spaceId, documentName).equals(location);
+    }
+
+    /**
+     * Where Polarion resolves the given location to. Polarion looks up a location which no longer exists in its
+     * rename map, so for a document moved or renamed meanwhile this is its new location. Null if no document is found.
+     */
+    @SuppressWarnings("java:S1166") // We do not log or rethrow exception by design.
+    public @Nullable DocumentLocation findDocumentLocation(@NotNull String projectId, @NotNull String spaceId, @NotNull String documentName, @Nullable String revision) {
         try {
-            getModule(projectId, spaceId, documentName, revision);
-            return true;
+            IModule module = getModule(projectId, spaceId, documentName, revision);
+            return new DocumentLocation(module.getModuleFolder(), module.getModuleName());
         } catch (ObjectNotFoundException e) {
-            return false;
+            return null;
         }
     }
 
