@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.5.1](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/compare/v3.5.0...v3.5.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* never repair a link to a document the user cannot read ([#406](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/406)) ([749f9c5](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/749f9c5e1450b3e10fab0163834610bf06c1666f)), closes [#403](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/403)
+* report a link to a document Polarion cannot read ([#404](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/404)) ([cb2b20b](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/cb2b20ba8ad7668b286c0b998ba6e05e64c3b0ba)), closes [#403](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/403)
+* report links to a moved or renamed document ([#400](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/400)) ([9d94f3e](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/9d94f3e8932850c3858afd1f58fcada440e02c72)), closes [#397](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/397)
+
 ## [3.5.0](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/compare/v3.4.0...v3.5.0) (2026-12-02)
 
 
