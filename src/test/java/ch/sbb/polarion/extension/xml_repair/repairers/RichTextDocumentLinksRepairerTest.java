@@ -430,6 +430,18 @@ class RichTextDocumentLinksRepairerTest {
         assertFalse(repair(link).isSuccess());
     }
 
+    @Test
+    void anUnreadableDocumentKeepsAMatchByNameAmbiguous() {
+        String link = link("data-item-name=\"Spec\" data-space-name=\"Design\"");
+        content(link);
+        when(polarionService.findDocumentSpaces(PROJECT, "Spec")).thenReturn(List.of("Drafts", "Restricted"));
+        probes("Drafts", "Spec", null, found("Drafts", "Spec"));
+        probes("Restricted", "Spec", null, new DocumentProbe("Restricted", "Spec", null, false, List.of()));
+
+        assertTrue(scan().getFirst().getDescription().endsWith("The link cannot be fixed: document 'Spec' exists in several spaces ('Drafts', 'Restricted')."));
+        assertFalse(repair(link).isSuccess());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", " data-revision=\"42\""})
     void repairDoesNotPointTheLinkToADocumentTheUserCannotRead(String revision) {
