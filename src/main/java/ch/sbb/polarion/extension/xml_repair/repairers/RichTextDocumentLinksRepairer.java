@@ -153,12 +153,8 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
     }
 
     private boolean documentExists(IContext context, DocumentLink link, String space) {
-        return documentExists(context, link.projectId(), space, link.name(), link.revision());
-    }
-
-    private boolean documentExists(IContext context, String projectId, String space, String name, @Nullable String revision) {
-        String key = String.join(CACHE_KEY_SEPARATOR, CACHE_EXISTS_KEY, projectId, space, name, String.valueOf(revision));
-        return Boolean.TRUE.equals(context.getAndCache(key, () -> context.polarionService().isDocumentExists(projectId, space, name, revision)));
+        String key = String.join(CACHE_KEY_SEPARATOR, CACHE_EXISTS_KEY, link.projectId(), space, link.name(), String.valueOf(link.revision()));
+        return Boolean.TRUE.equals(context.getAndCache(key, () -> context.polarionService().isDocumentExists(link.projectId(), space, link.name(), link.revision())));
     }
 
     /**
@@ -196,15 +192,18 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
 
     /**
      * The new location of the document, if Polarion resolves the link to a document moved or renamed meanwhile.
-     * The link keeps its revision, so the new location counts only if it holds the document at that revision.
+     * Not for a link pinned to a revision: Polarion returns the document as it was then, not where it is now.
      */
     private @Nullable DocumentLocation findNewLocation(IContext context, DocumentLink link) {
+        if (link.revision() != null) {
+            return null;
+        }
         String key = String.join(CACHE_KEY_SEPARATOR, CACHE_LOCATION_KEY, link.projectId(), link.space(), link.name(), String.valueOf(link.revision()));
         DocumentLocation location = context.getAndCache(key, () -> context.polarionService().findDocumentLocation(link.projectId(), link.space(), link.name(), link.revision()));
         if (location == null || location.space() == null || location.name() == null || location.equals(new DocumentLocation(link.space(), link.name()))) {
             return null;
         }
-        return link.revision() == null || documentExists(context, link.projectId(), location.space(), location.name(), link.revision()) ? location : null;
+        return location;
     }
 
     private String pointTo(String markup, @Nullable String rawSpace, String rawName, DocumentLink link, DocumentLocation target) {

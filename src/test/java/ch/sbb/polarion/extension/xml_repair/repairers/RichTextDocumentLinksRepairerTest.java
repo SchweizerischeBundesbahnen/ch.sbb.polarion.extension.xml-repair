@@ -340,21 +340,14 @@ class RichTextDocumentLinksRepairerTest {
     }
 
     @Test
-    void scanIgnoresANewLocationWhichDoesNotHoldTheDocumentAtTheRevisionOfTheLink() {
-        content(link("data-item-name=\"Spec\" data-space-name=\"Design\" data-revision=\"42\""));
-        when(polarionService.findDocumentLocation(PROJECT, "Design", "Spec", "42")).thenReturn(new DocumentLocation("Archive", "Spec v2"));
-        when(polarionService.findDocumentSpaces(PROJECT, "Spec")).thenReturn(List.of());
-
-        assertTrue(scan().getFirst().getDescription().endsWith("The link cannot be fixed: document 'Spec' was not found in any other space of the project."));
-    }
-
-    @Test
-    void scanUsesANewLocationWhichHoldsTheDocumentAtTheRevisionOfTheLink() {
+    void scanIgnoresTheLocationOfALinkPinnedToARevision() {
+        // at a revision Polarion returns the document as it was then, which says nothing about where it is now
         content(link("data-item-name=\"Spec\" data-space-name=\"Design\" data-revision=\"42\""));
         when(polarionService.findDocumentLocation(PROJECT, "Design", "Spec", "42")).thenReturn(new DocumentLocation("Archive", "Spec v2"));
         when(polarionService.isDocumentExists(PROJECT, "Archive", "Spec v2", "42")).thenReturn(true);
+        when(polarionService.findDocumentSpaces(PROJECT, "Spec")).thenReturn(List.of());
 
-        assertTrue(scan().getFirst().getDescription().endsWith("The document was moved to the space 'Archive' and renamed to 'Spec v2', the link can be fixed."));
+        assertTrue(scan().getFirst().getDescription().endsWith("The link cannot be fixed: document 'Spec' was not found in any other space of the project."));
     }
 
     @Test
