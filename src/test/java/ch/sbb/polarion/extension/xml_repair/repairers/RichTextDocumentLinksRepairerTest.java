@@ -22,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jetbrains.annotations.Nullable;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -414,6 +415,45 @@ class RichTextDocumentLinksRepairerTest {
 
         assertTrue(scan().getFirst().getDescription().contains("The link cannot be fixed"));
         assertFalse(repair(link("data-item-name=\"Spec\" data-space-name=\"Design\"")).isSuccess());
+    }
+
+    @Test
+    void repairDoesNotChooseAnUnreadableDocumentLeftBesideABrokenOne() {
+        // without the broken one, the unreadable one must not look like the only match
+        String link = link("data-item-name=\"Spec\" data-space-name=\"Design\"");
+        content(link);
+        when(polarionService.findDocumentSpaces(PROJECT, "Spec")).thenReturn(List.of("Archive", "Restricted"));
+        probes("Archive", "Spec", null, new DocumentProbe("Archive", "Spec", null, true, List.of(CONTENT_FAILURE)));
+        probes("Restricted", "Spec", null, new DocumentProbe("Restricted", "Spec", null, false, List.of()));
+
+        assertTrue(scan().getFirst().getDescription().contains("The link cannot be fixed"));
+        assertFalse(repair(link).isSuccess());
+    }
+
+    @Test
+    void anUnreadableDocumentKeepsAMatchByNameAmbiguous() {
+        String link = link("data-item-name=\"Spec\" data-space-name=\"Design\"");
+        content(link);
+        when(polarionService.findDocumentSpaces(PROJECT, "Spec")).thenReturn(List.of("Drafts", "Restricted"));
+        probes("Drafts", "Spec", null, found("Drafts", "Spec"));
+        probes("Restricted", "Spec", null, new DocumentProbe("Restricted", "Spec", null, false, List.of()));
+
+        assertTrue(scan().getFirst().getDescription().endsWith("The link cannot be fixed: document 'Spec' exists in several spaces ('Drafts', 'Restricted')."));
+        assertFalse(repair(link).isSuccess());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " data-revision=\"42\""})
+    void repairDoesNotPointTheLinkToADocumentTheUserCannotRead(String revision) {
+        String link = link("data-item-name=\"Spec\" data-space-name=\"Design\"" + revision);
+        content(link);
+        when(polarionService.findDocumentSpaces(PROJECT, "Spec")).thenReturn(List.of("Restricted"));
+        String rev = revision.isEmpty() ? null : "42";
+        probes("Restricted", "Spec", rev, new DocumentProbe("Restricted", "Spec", rev, false, List.of()));
+
+        assertEquals("Broken link found: document 'Spec%s' does not exist in the space 'Design' of the project 'elibrary'. ".formatted(rev == null ? "" : ":42") +
+                "The link cannot be fixed: the current user cannot read document 'Spec' in the other space where it was found.", scan().getFirst().getDescription());
+        assertFalse(repair(link).isSuccess());
     }
 
     @ParameterizedTest
