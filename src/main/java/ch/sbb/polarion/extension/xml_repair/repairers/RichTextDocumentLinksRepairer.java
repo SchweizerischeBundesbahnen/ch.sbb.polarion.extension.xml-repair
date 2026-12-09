@@ -203,7 +203,9 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
     /**
      * The spaces of the link's project, other than the one the link names, where a document of that name can
      * be opened. For a link pinned to a revision, only those where it existed at that revision. A space where
-     * Polarion returns a document with broken data does not count: the link would stay broken there.
+     * Polarion returns a document with broken data does not count: the link would stay broken there. A space
+     * where the current user cannot read the document counts, so that it keeps a match by name ambiguous, but
+     * it is never a repair target, see {@link #isUnreadableIn}.
      */
     private List<String> findOtherSpaces(IContext context, DocumentLink link) {
         // the cache hands out null for a value it holds as absent, whatever the supplier promises
@@ -211,8 +213,15 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
                 () -> context.polarionService().findDocumentSpaces(link.projectId(), link.name()))).orElseGet(List::of);
         return spaces.stream()
                 .filter(space -> !space.equals(link.space()))
-                .filter(space -> link.revision() == null ? !hasBrokenData(probe(context, link, space)) : documentExists(context, link, space))
+                .filter(space -> link.revision() == null
+                        ? !hasBrokenData(probe(context, link, space))
+                        : documentExists(context, link, space) || isUnreadableIn(context, link, space))
                 .toList();
+    }
+
+    private boolean isUnreadableIn(IContext context, DocumentLink link, String space) {
+        DocumentProbe probe = probe(context, link, space);
+        return probe != null && probe.unreadableOnly();
     }
 
     private static boolean hasBrokenData(@Nullable DocumentProbe probe) {
@@ -239,7 +248,8 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
             return newLocation;
         }
         List<String> otherSpaces = findOtherSpaces(context, link);
-        return otherSpaces.size() == 1 ? new DocumentLocation(otherSpaces.getFirst(), link.name()) : null;
+        return otherSpaces.size() == 1 && !isUnreadableIn(context, link, otherSpaces.getFirst())
+                ? new DocumentLocation(otherSpaces.getFirst(), link.name()) : null;
     }
 
     /**
@@ -301,7 +311,9 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
         List<String> otherSpaces = findOtherSpaces(context, link);
         return switch (otherSpaces.size()) {
             case 0 -> "The link cannot be fixed: document '%s' was not found in any other space of the project.".formatted(link.name());
-            case 1 -> "The document was found in the space '%s', the link can be fixed.".formatted(otherSpaces.getFirst());
+            case 1 -> isUnreadableIn(context, link, otherSpaces.getFirst())
+                    ? "The link cannot be fixed: the current user cannot read document '%s' in the other space where it was found.".formatted(link.name())
+                    : "The document was found in the space '%s', the link can be fixed.".formatted(otherSpaces.getFirst());
             default -> "The link cannot be fixed: document '%s' exists in several spaces (%s).".formatted(link.name(),
                     otherSpaces.stream().map("'%s'"::formatted).collect(Collectors.joining(", ")));
         };
