@@ -524,6 +524,14 @@ class XmlRepairPolarionServiceTest {
     }
 
     @Test
+    void testIsDocumentExistsForALinkPinnedToARevisionBeforeTheMove() {
+        // Polarion opens a pinned link from the history of the document, which sat in another space at that revision
+        IModule historical = mockModuleIn("Design", "Spec", false);
+        doReturn(historical).when(polarionService).getModule("elibrary", "Archive", "Spec", "42");
+        assertTrue(polarionService.isDocumentExists("elibrary", "Archive", "Spec", "42"));
+    }
+
+    @Test
     void testFindDocumentLocation() {
         IModule moved = mockModuleIn("Archive", "Spec v2", false);
         doReturn(moved).when(polarionService).getModule("elibrary", "Design", "Spec", null);

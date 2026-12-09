@@ -432,8 +432,13 @@ public class XmlRepairPolarionService extends PolarionService {
     }
 
     public boolean isDocumentExists(@NotNull String projectId, @NotNull String spaceId, @NotNull String documentName, @Nullable String revision) {
+        DocumentLocation location = findDocumentLocation(projectId, spaceId, documentName, revision);
+        if (revision != null) {
+            // Polarion opens a pinned link from the history of the document, even if it sat in another space at that revision
+            return location != null;
+        }
         // a moved or renamed document comes back from its new location, while a link to the old one is broken all the same
-        return new DocumentLocation(spaceId, documentName).equals(findDocumentLocation(projectId, spaceId, documentName, revision));
+        return new DocumentLocation(spaceId, documentName).equals(location);
     }
 
     /**
