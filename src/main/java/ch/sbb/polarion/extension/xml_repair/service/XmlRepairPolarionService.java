@@ -432,19 +432,27 @@ public class XmlRepairPolarionService extends PolarionService {
     }
 
     public boolean isDocumentExists(@NotNull String projectId, @NotNull String spaceId, @NotNull String documentName, @Nullable String revision) {
-        // a moved or renamed document comes back from its new location, while a link to the old one is broken all the same
-        return new DocumentLocation(spaceId, documentName).equals(findDocumentLocation(projectId, spaceId, documentName, revision));
+        DocumentProbe probe = probeDocument(projectId, spaceId, documentName, revision);
+        return probe != null && probe.confirms(spaceId, documentName, revision);
     }
 
     /**
      * Where Polarion resolves the given location to. Polarion looks up a location which no longer exists in its
-     * rename map, so for a document moved or renamed meanwhile this is its new location. Null if no document is found.
+     * rename map, so for a document moved or renamed meanwhile this is its new location. Null if no document is
+     * found, or if the document found fails a check of {@link DocumentProbe}.
+     */
+    public @Nullable DocumentLocation findDocumentLocation(@NotNull String projectId, @NotNull String spaceId, @NotNull String documentName, @Nullable String revision) {
+        DocumentProbe probe = probeDocument(projectId, spaceId, documentName, revision);
+        return probe != null && probe.passed() ? probe.location() : null;
+    }
+
+    /**
+     * What Polarion returns for the given location, with the checks it fails. Null if Polarion finds no document.
      */
     @SuppressWarnings("java:S1166") // We do not log or rethrow exception by design.
-    public @Nullable DocumentLocation findDocumentLocation(@NotNull String projectId, @NotNull String spaceId, @NotNull String documentName, @Nullable String revision) {
+    public @Nullable DocumentProbe probeDocument(@NotNull String projectId, @NotNull String spaceId, @NotNull String documentName, @Nullable String revision) {
         try {
-            IModule module = getModule(projectId, spaceId, documentName, revision);
-            return new DocumentLocation(module.getModuleFolder(), module.getModuleName());
+            return DocumentProbe.of(getModule(projectId, spaceId, documentName, revision));
         } catch (ObjectNotFoundException e) {
             return null;
         }
