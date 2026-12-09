@@ -524,6 +524,15 @@ class XmlRepairPolarionServiceTest {
     }
 
     @Test
+    void testFindDocumentLocation() {
+        IModule moved = mockModuleIn("Archive", "Spec v2", false);
+        doReturn(moved).when(polarionService).getModule("elibrary", "Design", "Spec", null);
+        doThrow(ObjectNotFoundException.class).when(polarionService).getModule("elibrary", "Drafts", "Spec", "42");
+        assertEquals(new DocumentLocation("Archive", "Spec v2"), polarionService.findDocumentLocation("elibrary", "Design", "Spec", null));
+        assertNull(polarionService.findDocumentLocation("elibrary", "Drafts", "Spec", "42"));
+    }
+
+    @Test
     void testIsDocumentExistsFalseForRenamedDocument() {
         IModule renamed = mockModuleIn("Design", "Spec v2", false);
         doReturn(renamed).when(polarionService).getModule("elibrary", "Design", "Spec", null);
