@@ -508,10 +508,26 @@ class XmlRepairPolarionServiceTest {
 
     @Test
     void testIsDocumentExists() {
-        doReturn(mock(IModule.class)).when(polarionService).getModule("elibrary", "Design", "Spec", null);
+        IModule design = mockModuleIn("Design", "Spec", false);
+        doReturn(design).when(polarionService).getModule("elibrary", "Design", "Spec", null);
         doThrow(ObjectNotFoundException.class).when(polarionService).getModule("elibrary", "Archive", "Spec", "42");
         assertTrue(polarionService.isDocumentExists("elibrary", "Design", "Spec", null));
         assertFalse(polarionService.isDocumentExists("elibrary", "Archive", "Spec", "42"));
+    }
+
+    @Test
+    void testIsDocumentExistsFalseForMovedDocument() {
+        // Polarion resolves a location which no longer exists through its rename map: the module comes from the new space
+        IModule moved = mockModuleIn("Archive", "Spec", false);
+        doReturn(moved).when(polarionService).getModule("elibrary", "Design", "Spec", null);
+        assertFalse(polarionService.isDocumentExists("elibrary", "Design", "Spec", null));
+    }
+
+    @Test
+    void testIsDocumentExistsFalseForRenamedDocument() {
+        IModule renamed = mockModuleIn("Design", "Spec v2", false);
+        doReturn(renamed).when(polarionService).getModule("elibrary", "Design", "Spec", null);
+        assertFalse(polarionService.isDocumentExists("elibrary", "Design", "Spec", null));
     }
 
     @Test

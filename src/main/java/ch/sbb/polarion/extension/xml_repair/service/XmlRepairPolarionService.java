@@ -434,8 +434,10 @@ public class XmlRepairPolarionService extends PolarionService {
     @SuppressWarnings("java:S1166") // We do not log or rethrow exception by design.
     public boolean isDocumentExists(@NotNull String projectId, @NotNull String spaceId, @NotNull String documentName, @Nullable String revision) {
         try {
-            getModule(projectId, spaceId, documentName, revision);
-            return true;
+            IModule module = getModule(projectId, spaceId, documentName, revision);
+            // Polarion looks up a location which no longer exists in its rename map. So a moved or renamed
+            // document comes back from its new location, while a link to the old one is broken all the same.
+            return spaceId.equals(module.getModuleFolder()) && documentName.equals(module.getModuleName());
         } catch (ObjectNotFoundException e) {
             return false;
         }
