@@ -1,5 +1,6 @@
 package ch.sbb.polarion.extension.xml_repair.service.model;
 
+import com.polarion.platform.security.PermissionDeniedException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -11,6 +12,12 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DocumentProbeTest {
+
+    @Test
+    void testPermissionDeniedIsARuntimeException() {
+        // the probe catches it before any other RuntimeException, to tell a missing permission from broken data
+        assertTrue(RuntimeException.class.isAssignableFrom(PermissionDeniedException.class));
+    }
 
     private static final String SPACE = "Design";
     private static final String NAME = "Spec";
