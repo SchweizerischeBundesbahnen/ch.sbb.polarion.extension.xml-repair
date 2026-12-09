@@ -4,6 +4,7 @@ import ch.sbb.polarion.extension.generic.fields.FieldType;
 import ch.sbb.polarion.extension.generic.fields.model.FieldMetadata;
 import ch.sbb.polarion.extension.generic.regex.RegexMatcher;
 import ch.sbb.polarion.extension.xml_repair.service.model.DocumentLocation;
+import ch.sbb.polarion.extension.xml_repair.service.model.DocumentProbe;
 import ch.sbb.polarion.extension.xml_repair.service.model.IContext;
 import ch.sbb.polarion.extension.xml_repair.service.model.Issue;
 import ch.sbb.polarion.extension.xml_repair.service.model.IssueMetaInfo;
@@ -26,6 +27,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Checks the links to documents which rich text carries as 'polarion-rte-link' spans of the type 'document'.
@@ -46,9 +48,10 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
     private static final String DATA_SPACE_NAME_TEMPLATE = "data-space-name=\"%s\"";
     private static final String DATA_ITEM_NAME_TEMPLATE = "data-item-name=\"%s\"";
     private static final String DATA_ITEM_NAME_ANCHOR = "data-item-name=";
-    private static final String CACHE_EXISTS_KEY = "DOCUMENT_EXISTS";
-    private static final String CACHE_LOCATION_KEY = "DOCUMENT_LOCATION";
     private static final String CACHE_SPACES_KEY = "DOCUMENT_SPACES";
+    private static final String CACHE_PROBE_KEY = "DOCUMENT_PROBE";
+    private static final String CANNOT_READ = "Polarion returns a document for this link which the current user cannot read, so the link cannot be checked or fixed. " +
+            "Check the permissions of the document, or reindex if Polarion data may be out of sync with the repository.";
     // A character no project, space or document name carries, so that the parts of a key cannot run into each other:
     // joined by '_', the space 'Design_A' with the document 'Spec' would share a key with 'Design' and 'A_Spec'.
     private static final String CACHE_KEY_SEPARATOR = "\u0000";
@@ -72,8 +75,7 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
                     DocumentLink link = DocumentLink.from(regexEngine.group(), regexEngine.group(GROUP_NAME), regexEngine.group(GROUP_SPACE),
                             regexEngine.group(GROUP_PROJECT), regexEngine.group(GROUP_REVISION), entity);
                     if (!documentExists(context, link, link.space())) {
-                        issues.add(new Issue(IssueMetaInfo.create(entity).set(FIELD_ID, fieldId).set(LINK, link.markup()), this,
-                                "%s %s".formatted(describeBrokenLink(link), describeRepairability(context, link))));
+                        issues.add(new Issue(IssueMetaInfo.create(entity).set(FIELD_ID, fieldId).set(LINK, link.markup()), this, describeIssue(context, link)));
                     }
                 });
             }
@@ -108,22 +110,34 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
             String rawName = regexEngine.group(GROUP_NAME);
             DocumentLink link = DocumentLink.from(markup, rawName, rawSpace,
                     regexEngine.group(GROUP_PROJECT), regexEngine.group(GROUP_REVISION), entity);
-            if (documentExists(context, link, link.space())) {
-                result.addWarning("The link is not broken any more: document '%s' exists in the space '%s'.".formatted(link.name(), link.space()));
-                return markup;
-            }
-            DocumentLocation target = findRepairTarget(context, link);
-            if (target == null) {
-                result.addWarning(describeRepairability(context, link));
-                return markup;
-            }
-            result.setSuccess(true);
-            return pointTo(markup, rawSpace, rawName, link, target);
+            return fixLink(context, link, rawSpace, rawName, result);
         });
         if (result.isSuccess()) {
             entity.setValue(fieldId, text.isPlain() ? Text.plain(fixedHtml) : Text.html(fixedHtml));
         }
         return result;
+    }
+
+    /**
+     * The markup the link gets: pointed to the repair target, or unchanged with a warning which says why.
+     */
+    private String fixLink(IContext context, DocumentLink link, @Nullable String rawSpace, String rawName, RepairResult result) {
+        if (documentExists(context, link, link.space())) {
+            result.addWarning("The link is not broken any more: document '%s' exists in the space '%s'.".formatted(link.name(), link.space()));
+            return link.markup();
+        }
+        if (isUnreadable(context, link)) {
+            result.addWarning(CANNOT_READ);
+            return link.markup();
+        }
+        Optional.ofNullable(explainDataFailures(context, link)).ifPresent(result::addWarning);
+        DocumentLocation target = findRepairTarget(context, link);
+        if (target == null) {
+            result.addWarning(describeRepairability(context, link));
+            return link.markup();
+        }
+        result.setSuccess(true);
+        return pointTo(link.markup(), rawSpace, rawName, link, target);
     }
 
     @Override
@@ -135,6 +149,8 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
     public String getDescription() {
         return "Finds links to documents in rich text (fields and the document body) and checks if the referenced document exists in the space the link names. " +
                 "Such a link breaks when the document is moved to another space or renamed. " +
+                "A link is also reported if the current user cannot read the document Polarion returns, or its content cannot be loaded " +
+                "(Polarion data may be out of sync with the repository). " +
                 "If Polarion knows the new location of the document, the link is pointed to it. " +
                 "Otherwise, if the document is found in exactly one other space of the same project, the link is pointed to that space; " +
                 "otherwise the link is reported as not repairable.";
@@ -152,14 +168,42 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
         return fieldIds;
     }
 
+    /**
+     * What Polarion returns for the link pointed to the given space. Asked once per location: it answers whether the
+     * link is broken, where Polarion moved the document, and what is wrong with it.
+     */
+    private @Nullable DocumentProbe probe(IContext context, DocumentLink link, String space) {
+        String key = String.join(CACHE_KEY_SEPARATOR, CACHE_PROBE_KEY, link.projectId(), space, link.name(), String.valueOf(link.revision()));
+        return context.getAndCache(key, () -> context.polarionService().probeDocument(link.projectId(), space, link.name(), link.revision()));
+    }
+
     private boolean documentExists(IContext context, DocumentLink link, String space) {
-        String key = String.join(CACHE_KEY_SEPARATOR, CACHE_EXISTS_KEY, link.projectId(), space, link.name(), String.valueOf(link.revision()));
-        return Boolean.TRUE.equals(context.getAndCache(key, () -> context.polarionService().isDocumentExists(link.projectId(), space, link.name(), link.revision())));
+        DocumentProbe probe = probe(context, link, space);
+        return probe != null && probe.confirms(space, link.name(), link.revision());
+    }
+
+    /**
+     * True if Polarion returns a document for the link which the current user cannot read, while its data shows no failure.
+     * Such a link can be neither checked nor fixed.
+     */
+    private boolean isUnreadable(IContext context, DocumentLink link) {
+        DocumentProbe probe = probe(context, link, link.space());
+        return probe != null && probe.unreadableOnly();
+    }
+
+    private String describeIssue(IContext context, DocumentLink link) {
+        if (isUnreadable(context, link)) {
+            return "Unreadable link found: document '%s' in the space '%s' of the project '%s'. %s".formatted(
+                    nameWithRevision(link), link.space(), link.projectId(), CANNOT_READ);
+        }
+        return Stream.of(describeBrokenLink(link), explainDataFailures(context, link), describeRepairability(context, link))
+                .filter(Objects::nonNull).collect(Collectors.joining(" "));
     }
 
     /**
      * The spaces of the link's project, other than the one the link names, where a document of that name can
-     * be opened. For a link pinned to a revision, only those where it existed at that revision.
+     * be opened. For a link pinned to a revision, only those where it existed at that revision. A space where
+     * Polarion returns a document with broken data does not count: the link would stay broken there.
      */
     private List<String> findOtherSpaces(IContext context, DocumentLink link) {
         // the cache hands out null for a value it holds as absent, whatever the supplier promises
@@ -167,13 +211,21 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
                 () -> context.polarionService().findDocumentSpaces(link.projectId(), link.name()))).orElseGet(List::of);
         return spaces.stream()
                 .filter(space -> !space.equals(link.space()))
-                .filter(space -> link.revision() == null || documentExists(context, link, space))
+                .filter(space -> link.revision() == null ? !hasBrokenData(probe(context, link, space)) : documentExists(context, link, space))
                 .toList();
+    }
+
+    private static boolean hasBrokenData(@Nullable DocumentProbe probe) {
+        return probe != null && !probe.dataFailures().isEmpty();
     }
 
     private String describeBrokenLink(DocumentLink link) {
         return "Broken link found: document '%s' does not exist in the space '%s' of the project '%s'.".formatted(
-                link.name() + (link.revision() == null ? "" : (":" + link.revision())), link.space(), link.projectId());
+                nameWithRevision(link), link.space(), link.projectId());
+    }
+
+    private static String nameWithRevision(DocumentLink link) {
+        return link.name() + (link.revision() == null ? "" : (":" + link.revision()));
     }
 
     /**
@@ -198,12 +250,30 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
         if (link.revision() != null) {
             return null;
         }
-        String key = String.join(CACHE_KEY_SEPARATOR, CACHE_LOCATION_KEY, link.projectId(), link.space(), link.name(), String.valueOf(link.revision()));
-        DocumentLocation location = context.getAndCache(key, () -> context.polarionService().findDocumentLocation(link.projectId(), link.space(), link.name(), link.revision()));
-        if (location == null || location.space() == null || location.name() == null || location.equals(new DocumentLocation(link.space(), link.name()))) {
+        DocumentProbe probe = probe(context, link, link.space());
+        if (probe == null || !probe.passed()) {
+            return null;
+        }
+        DocumentLocation location = probe.location();
+        if (location.space() == null || location.name() == null || location.equals(new DocumentLocation(link.space(), link.name()))) {
             return null;
         }
         return location;
+    }
+
+    /**
+     * What Polarion returns for the location of a broken link, if the data of that document shows a failure. The
+     * location Polarion returns is named only if the current user can read the document and the location is known.
+     */
+    private @Nullable String explainDataFailures(IContext context, DocumentLink link) {
+        DocumentProbe probe = probe(context, link, link.space());
+        if (probe == null || probe.dataFailures().isEmpty()) {
+            return null;
+        }
+        boolean showReturnedLocation = probe.readable() && probe.space() != null && probe.name() != null;
+        return "Polarion returns document '%s' in the space '%s'%s, but %s. Polarion data may be out of sync with the repository. A reindex may help.".formatted(
+                showReturnedLocation ? probe.name() : link.name(), showReturnedLocation ? probe.space() : link.space(),
+                link.revision() == null ? "" : " (revision %s)".formatted(link.revision()), probe.describeFailures());
     }
 
     private String pointTo(String markup, @Nullable String rawSpace, String rawName, DocumentLink link, DocumentLocation target) {

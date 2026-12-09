@@ -67,6 +67,7 @@ import com.polarion.alm.tracker.model.ipi.IInternalBaselinesManager;
 import com.polarion.platform.IPlatformService;
 import com.polarion.platform.persistence.model.IPObjectList;
 import com.polarion.platform.security.ISecurityService;
+import com.polarion.platform.security.PermissionDeniedException;
 import com.polarion.platform.service.repository.IRepositoryService;
 import com.polarion.subterra.base.data.identification.IContextId;
 import com.polarion.subterra.base.data.identification.IObjectId;
@@ -76,6 +77,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
@@ -84,6 +86,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -563,11 +566,148 @@ class XmlRepairPolarionServiceTest {
         assertEquals(List.of("Archive", "Drafts"), polarionService.findDocumentSpaces("elibrary", "Spec"));
     }
 
+    @Test
+    void testProbeDocumentNullWhenPolarionFindsNoDocument() {
+        doThrow(ObjectNotFoundException.class).when(polarionService).getModule("elibrary", "Design", "Spec", null);
+        assertNull(polarionService.probeDocument("elibrary", "Design", "Spec", null));
+    }
+
+    @Test
+    void testProbeDocumentOfAHealthyDocument() {
+        IModule module = mockModuleIn("Design", "Spec", false);
+        when(module.getRevision()).thenReturn("42");
+        doReturn(module).when(polarionService).getModule("elibrary", "Design", "Spec", null);
+
+        DocumentProbe probe = polarionService.probeDocument("elibrary", "Design", "Spec", null);
+
+        assertNotNull(probe);
+        assertEquals(new DocumentLocation("Design", "Spec"), probe.location());
+        assertEquals("42", probe.revision());
+        assertTrue(probe.readable());
+        assertEquals(List.of(), probe.dataFailures());
+        assertTrue(probe.passed());
+    }
+
+    @ParameterizedTest
+    @MethodSource("modulesWithBrokenData")
+    void testIsDocumentExistsFalseForAModuleWithBrokenData(String brokenProperty, Consumer<IModule> breakModule, String dataFailure) {
+        // Polarion data out of sync with the repository: the module comes back from the requested location all the same
+        IModule module = mockModuleIn("Design", "Spec", false);
+        breakModule.accept(module);
+        doReturn(module).when(polarionService).getModule("elibrary", "Design", "Spec", null);
+
+        assertFalse(polarionService.isDocumentExists("elibrary", "Design", "Spec", null), brokenProperty);
+        assertNull(polarionService.findDocumentLocation("elibrary", "Design", "Spec", null), brokenProperty);
+        DocumentProbe probe = Objects.requireNonNull(polarionService.probeDocument("elibrary", "Design", "Spec", null));
+        assertEquals(List.of(dataFailure), probe.dataFailures(), brokenProperty);
+        assertTrue(probe.readable(), brokenProperty);
+    }
+
+    static Stream<Arguments> modulesWithBrokenData() {
+        return Stream.of(
+                Arguments.of("unresolvable", (Consumer<IModule>) module -> when(module.isUnresolvable()).thenReturn(true),
+                        "it is unresolvable"),
+                Arguments.of("unresolvable fails", (Consumer<IModule>) module -> when(module.isUnresolvable()).thenThrow(new IllegalStateException("stale")),
+                        "it is unresolvable: IllegalStateException: stale"),
+                Arguments.of("permissions fail", (Consumer<IModule>) module -> when(module.can()).thenThrow(new IllegalStateException("no permissions")),
+                        "its permissions cannot be checked: IllegalStateException: no permissions"),
+                Arguments.of("space fails", (Consumer<IModule>) module -> when(module.getModuleFolder()).thenThrow(new IllegalStateException("stale")),
+                        "its location cannot be read: IllegalStateException: stale"),
+                Arguments.of("name fails", (Consumer<IModule>) module -> when(module.getModuleName()).thenThrow(new IllegalStateException("stale")),
+                        "its location cannot be read: IllegalStateException: stale"),
+                Arguments.of("revision fails", (Consumer<IModule>) module -> when(module.getRevision()).thenThrow(new IllegalStateException()),
+                        "its revision cannot be read: IllegalStateException"),
+                Arguments.of("content fails", (Consumer<IModule>) module -> when(module.getHomePageContent()).thenThrow(new IllegalStateException("no such file")),
+                        "its content cannot be loaded: IllegalStateException: no such file"),
+                Arguments.of("created fails", (Consumer<IModule>) module -> when(module.getCreated()).thenThrow(new IllegalArgumentException("bad date\n\tat line 2")),
+                        "its content cannot be loaded: IllegalArgumentException: bad date")
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("modulesTheUserCannotRead")
+    void testIsDocumentExistsFalseForAModuleTheUserCannotRead(String deniedProperty, Consumer<IModule> denyModule) {
+        IModule module = mockModuleIn("Design", "Spec", false);
+        denyModule.accept(module);
+        doReturn(module).when(polarionService).getModule("elibrary", "Design", "Spec", null);
+
+        assertFalse(polarionService.isDocumentExists("elibrary", "Design", "Spec", null), deniedProperty);
+        assertNull(polarionService.findDocumentLocation("elibrary", "Design", "Spec", null), deniedProperty);
+        DocumentProbe probe = Objects.requireNonNull(polarionService.probeDocument("elibrary", "Design", "Spec", null));
+        assertFalse(probe.readable(), deniedProperty);
+        assertEquals(List.of(), probe.dataFailures(), deniedProperty);
+    }
+
+    static Stream<Arguments> modulesTheUserCannotRead() {
+        return Stream.of(
+                Arguments.of("not readable", (Consumer<IModule>) module -> when(module.can().read()).thenReturn(false)),
+                Arguments.of("permissions denied", (Consumer<IModule>) module -> {
+                    PermissionDeniedException denied = permissionDenied();
+                    when(module.can()).thenThrow(denied);
+                }),
+                Arguments.of("content denied", (Consumer<IModule>) module -> {
+                    PermissionDeniedException denied = permissionDenied();
+                    when(module.getHomePageContent()).thenThrow(denied);
+                })
+        );
+    }
+
+    private static PermissionDeniedException permissionDenied() {
+        // its constructor needs the permission registry of a running Polarion
+        return mock(PermissionDeniedException.class);
+    }
+
+    @Test
+    void testProbeDocumentTruncatesALongExceptionMessage() {
+        IModule module = mockModuleIn("Design", "Spec", false);
+        when(module.getHomePageContent()).thenThrow(new IllegalStateException("x".repeat(300)));
+        doReturn(module).when(polarionService).getModule("elibrary", "Design", "Spec", null);
+
+        DocumentProbe probe = Objects.requireNonNull(polarionService.probeDocument("elibrary", "Design", "Spec", null));
+
+        assertEquals(List.of("its content cannot be loaded: IllegalStateException: " + "x".repeat(200) + "..."), probe.dataFailures());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "File not found.|its content cannot be loaded: IllegalStateException: File not found",
+            "...|its content cannot be loaded: IllegalStateException",
+            "'\n  next line'|its content cannot be loaded: IllegalStateException: next line",
+    })
+    void testProbeDocumentTidiesTheExceptionMessage(String message, String expected) {
+        IModule module = mockModuleIn("Design", "Spec", false);
+        when(module.getHomePageContent()).thenThrow(new IllegalStateException(message.replace("\\n", "\n")));
+        doReturn(module).when(polarionService).getModule("elibrary", "Design", "Spec", null);
+
+        DocumentProbe probe = Objects.requireNonNull(polarionService.probeDocument("elibrary", "Design", "Spec", null));
+
+        assertEquals(List.of(expected), probe.dataFailures());
+    }
+
+    @Test
+    void testFindDocumentLocationNullForAMovedDocumentWithBrokenData() {
+        // the rename map points to the new location, but the document there cannot be loaded
+        IModule moved = mockModuleIn("Archive", "Spec v2", false);
+        when(moved.getHomePageContent()).thenThrow(new IllegalStateException("no such file"));
+        doReturn(moved).when(polarionService).getModule("elibrary", "Design", "Spec", null);
+
+        assertNull(polarionService.findDocumentLocation("elibrary", "Design", "Spec", null));
+    }
+
+    @Test
+    void testIsDocumentExistsFalseForAPinnedRevisionWhichFailsAProbe() {
+        IModule historical = mockModuleIn("Design", "Spec", false);
+        when(historical.getHomePageContent()).thenThrow(new IllegalStateException("no such file"));
+        doReturn(historical).when(polarionService).getModule("elibrary", "Archive", "Spec", "42");
+        assertFalse(polarionService.isDocumentExists("elibrary", "Archive", "Spec", "42"));
+    }
+
     private static IModule mockModuleIn(String space, String name, boolean unresolvable) {
-        IModule module = mock(IModule.class);
+        IModule module = mock(IModule.class, RETURNS_DEEP_STUBS);
         when(module.getModuleFolder()).thenReturn(space);
         when(module.getModuleName()).thenReturn(name);
         when(module.isUnresolvable()).thenReturn(unresolvable);
+        when(module.can().read()).thenReturn(true);
         return module;
     }
 
