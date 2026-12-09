@@ -202,7 +202,8 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
 
     /**
      * The spaces of the link's project, other than the one the link names, where a document of that name can
-     * be opened. For a link pinned to a revision, only those where it existed at that revision.
+     * be opened. For a link pinned to a revision, only those where it existed at that revision. A space where
+     * Polarion returns a document with broken data does not count: the link would stay broken there.
      */
     private List<String> findOtherSpaces(IContext context, DocumentLink link) {
         // the cache hands out null for a value it holds as absent, whatever the supplier promises
@@ -210,8 +211,12 @@ public class RichTextDocumentLinksRepairer extends BaseRepairer {
                 () -> context.polarionService().findDocumentSpaces(link.projectId(), link.name()))).orElseGet(List::of);
         return spaces.stream()
                 .filter(space -> !space.equals(link.space()))
-                .filter(space -> link.revision() == null || documentExists(context, link, space))
+                .filter(space -> link.revision() == null ? !hasBrokenData(probe(context, link, space)) : documentExists(context, link, space))
                 .toList();
+    }
+
+    private static boolean hasBrokenData(@Nullable DocumentProbe probe) {
+        return probe != null && !probe.dataFailures().isEmpty();
     }
 
     private String describeBrokenLink(DocumentLink link) {

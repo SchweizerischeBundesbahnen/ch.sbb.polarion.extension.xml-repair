@@ -403,6 +403,19 @@ class RichTextDocumentLinksRepairerTest {
                 " The document was found in the space 'Sensor Set', the link can be fixed.", scan().getFirst().getDescription());
     }
 
+    @Test
+    void repairDoesNotPointTheLinkToTheBrokenDocumentTheRenameMapReturns() {
+        // the search by name finds the very document the probe rejected
+        content(link("data-item-name=\"Spec\" data-space-name=\"Design\""));
+        DocumentProbe broken = new DocumentProbe("Archive", "Spec", null, true, List.of(CONTENT_FAILURE));
+        probes("Design", "Spec", null, broken);
+        probes("Archive", "Spec", null, broken);
+        when(polarionService.findDocumentSpaces(PROJECT, "Spec")).thenReturn(List.of("Archive"));
+
+        assertTrue(scan().getFirst().getDescription().contains("The link cannot be fixed"));
+        assertFalse(repair(link("data-item-name=\"Spec\" data-space-name=\"Design\"")).isSuccess());
+    }
+
     @ParameterizedTest
     @MethodSource("probesWhichHideTheLocationPolarionReturns")
     void scanNamesTheLocationOfTheLinkWhenTheProbeHidesItsOwn(DocumentProbe probe, String failures) {
