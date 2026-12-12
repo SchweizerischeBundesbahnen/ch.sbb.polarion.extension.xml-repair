@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.0.3](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/compare/v4.0.2...v4.0.3) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @trivago/prettier-plugin-sort-imports to v6.1.0 ([#415](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/415)) ([c30e9e2](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/c30e9e268d8dd1628cf380009a40c0e82749d33f))
+* **deps:** update dependency vite to v8.4.2 ([#414](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/414)) ([9a4344d](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/9a4344d196fd81f2b6c16dd77c63cca52677090f))
+
 ## [4.0.2](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/compare/v4.0.1...v4.0.2) (2026-12-11)
 
 
