@@ -563,11 +563,20 @@ public class XmlRepairPolarionService extends PolarionService {
     @Nullable
     EntityInfo toEntityInfo(@NotNull IUniqueObject entity) {
         if (entity instanceof IModule module) {
+            // The index can still hold a document the repository no longer resolves: reading its data throws.
+            if (module.isUnresolvable()) {
+                logger.warn("Skipping unresolvable document '%s/%s'".formatted(module.getModuleFolder(), module.getModuleName()));
+                return null;
+            }
             return new EntityInfo(module.getModuleFolder(), module.getModuleName(),
                     Objects.requireNonNullElse(module.getTitleOrName(), module.getModuleName()),
                     module.getType() == null ? null : module.getType().getId());
         }
         if (entity instanceof IBaselineCollection collection) {
+            if (collection.isUnresolvable()) {
+                logger.warn("Skipping unresolvable collection '%s'".formatted(collection.getId()));
+                return null;
+            }
             return new EntityInfo(null, entity.getId(), Objects.requireNonNullElse(collection.getName(), entity.getId()), null);
         }
         return null;

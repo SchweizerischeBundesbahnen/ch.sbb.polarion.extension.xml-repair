@@ -2145,6 +2145,41 @@ class XmlRepairPolarionServiceTest {
     }
 
     @Test
+    void testGetEntitiesSkipsUnresolvableDocuments() {
+        ModelObject resolvable = mockDocumentModelObject("_default", "spec", "Specification", null);
+        ModelObject unresolvable = mock(ModelObject.class);
+        IModule unresolvableModule = mock(IModule.class);
+        when(unresolvableModule.isUnresolvable()).thenReturn(true);
+        when(unresolvableModule.getModuleFolder()).thenReturn("Moved Space");
+        when(unresolvableModule.getModuleName()).thenReturn("gone");
+        when(unresolvable.getOldApi()).thenReturn(unresolvableModule);
+
+        doReturn(List.of(unresolvable, resolvable)).when(polarionService)
+                .queryEntities(anyString(), any(PrototypeEnum.class), isNull(), isNull(), isNull(), isNull(), anyInt(), anyInt());
+
+        assertEquals(List.of(new EntityInfo("_default", "spec", "Specification", null)),
+                polarionService.getEntities("proj", EntityType.DOCUMENT, null));
+        verify(unresolvableModule, never()).getType();
+    }
+
+    @Test
+    void testGetEntitiesSkipsUnresolvableCollections() {
+        ModelObject resolvable = mockCollectionModelObject("42", "Release 1.0");
+        ModelObject unresolvable = mock(ModelObject.class);
+        IBaselineCollection unresolvableCollection = mock(IBaselineCollection.class);
+        when(unresolvableCollection.isUnresolvable()).thenReturn(true);
+        when(unresolvableCollection.getId()).thenReturn("43");
+        when(unresolvable.getOldApi()).thenReturn(unresolvableCollection);
+
+        doReturn(List.of(unresolvable, resolvable)).when(polarionService)
+                .queryEntities(anyString(), any(PrototypeEnum.class), isNull(), isNull(), isNull(), isNull(), anyInt(), anyInt());
+
+        assertEquals(List.of(new EntityInfo(null, "42", "Release 1.0", null)),
+                polarionService.getEntities("proj", EntityType.COLLECTION, null));
+        verify(unresolvableCollection, never()).getName();
+    }
+
+    @Test
     void testGetEntitiesSkipsUnsupportedEntities() {
         // A work item can only appear here if the prototype and the entity type disagree; it maps to no
         // EntityInfo and must be dropped rather than break the whole list.
