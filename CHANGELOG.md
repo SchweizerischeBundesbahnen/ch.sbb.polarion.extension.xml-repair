@@ -1,5 +1,24 @@
 # Changelog
 
+## [4.0.3](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/compare/v4.0.2...v4.0.3) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @trivago/prettier-plugin-sort-imports to v6.1.0 ([#415](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/415)) ([c30e9e2](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/c30e9e268d8dd1628cf380009a40c0e82749d33f))
+* **deps:** update dependency @trivago/prettier-plugin-sort-imports to v6.1.2 ([#418](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/418)) ([c61d5c4](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/c61d5c41ade19bb8382f821cfaaf388efeb23916))
+* **deps:** update dependency @trivago/prettier-plugin-sort-imports to v7 ([#420](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/420)) ([b217cdd](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/b217cdd9d8c08b5360f50f182df9a7961ac125b6))
+* **deps:** update dependency @types/react to v19.3.4 ([#426](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/426)) ([cdba2ff](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/cdba2ff73278af4e2197848d0ec60fc33042d79a))
+* **deps:** update dependency eslint to v10.17.0 ([#421](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/421)) ([59373c0](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/59373c02fb22d6106ea63a77d2a0b4bd5dd8b9d6))
+* **deps:** update dependency eslint-config-prettier to v10.2.0 ([#417](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/417)) ([49e9c1a](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/49e9c1a91794a16d20e7310e1377ccbb46e10a3f))
+* **deps:** update dependency playwright to v1.66.0 ([#422](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/422)) ([1badc51](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/1badc512507c935a34f5105b0f4497383ac11bb3))
+* **deps:** update dependency prettier to v3.10.3 ([#423](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/423)) ([517a0d0](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/517a0d0fa50c64a2f69050ac6ec5115399aa87c2))
+* **deps:** update dependency typescript-eslint to v8.76.0 ([#427](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/427)) ([e617710](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/e6177107a5bd9b4d561eb4034320964b9ce490f9))
+* **deps:** update dependency vite to v8.4.2 ([#414](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/414)) ([9a4344d](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/9a4344d196fd81f2b6c16dd77c63cca52677090f))
+* **deps:** update dependency vite to v8.4.3 ([#424](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/424)) ([4b6e3e0](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/4b6e3e0f805b0616058ff24b99ce089a5f0fbac9))
+* **deps:** update dependency vite to v8.4.4 ([#429](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/429)) ([54e07e7](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/54e07e73a0b918decbfaf47e360bc1e5ff289c08))
+* skip unresolvable entities in the entity list ([#428](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/428)) ([17c34a4](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/commit/17c34a4e59d12437cc7446c31fea560c6255a598)), refs [#425](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/issues/425)
+
 ## [4.0.2](https://github.com/SchweizerischeBundesbahnen/ch.sbb.polarion.extension.xml-repair/compare/v4.0.1...v4.0.2) (2026-12-11)
 
 
