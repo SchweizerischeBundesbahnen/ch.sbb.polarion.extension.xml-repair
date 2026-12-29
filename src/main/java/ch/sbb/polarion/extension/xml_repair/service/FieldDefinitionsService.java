@@ -7,7 +7,6 @@ import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateF
 import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldRepairResult;
 import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldsRepairParams;
 import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldsScanResult;
-import com.polarion.core.util.StringUtils;
 import com.polarion.core.util.logging.Logger;
 import com.polarion.platform.core.PlatformContext;
 import com.polarion.platform.persistence.ICustomFieldsService;
@@ -44,6 +43,9 @@ import java.util.TreeSet;
  */
 public class FieldDefinitionsService {
 
+    static final String MSG_NO_CONFIGURATION_PERMISSION = "Current user is not allowed to modify the configuration of the project.";
+    static final String MSG_NO_READ_PERMISSION = "Current user is not allowed to read the project.";
+
     private static final Logger logger = Logger.getLogger(FieldDefinitionsService.class);
 
     private final XmlRepairPolarionService polarionService;
@@ -63,13 +65,17 @@ public class FieldDefinitionsService {
     /**
      * @param projectId the project whose own configuration is checked
      * @throws IllegalArgumentException if no project is given
+     * @throws UnauthorizedException    if the user may not read the project
      */
     public @NotNull DuplicateFieldsScanResult scan(@Nullable String projectId) {
-        checkProjectGiven(projectId);
+        String checkedProjectId = requireProject(projectId);
+        if (!polarionService.getProject(checkedProjectId).can().read()) {
+            throw new UnauthorizedException(MSG_NO_READ_PERMISSION);
+        }
         List<String> files = new ArrayList<>();
         List<DuplicateFieldDefinition> duplicates = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
-        for (ILocation file : findDefinitionFiles(projectId).values()) {
+        for (ILocation file : findDefinitionFiles(checkedProjectId).values()) {
             String path = file.getLocationPath();
             files.add(path);
             try {
@@ -87,12 +93,12 @@ public class FieldDefinitionsService {
      * file is written once, however many of its fields are repaired.
      *
      * @return one result per requested field, in the order of the request
-     * @throws UnauthorizedException    if the administrator did not allow the user to repair in this project
+     * @throws UnauthorizedException    if the administrator did not allow the user to repair in this project, or
+     *                                  Polarion does not let the user change its configuration
      * @throws IllegalArgumentException if no project is given, or a duplicate lacks its location or field id
      */
     public @NotNull List<DuplicateFieldRepairResult> repair(@NotNull DuplicateFieldsRepairParams params) {
-        String projectId = params.getProjectId();
-        checkProjectGiven(projectId);
+        String projectId = requireProject(params.getProjectId());
         checkAccess(projectId);
         if (params.getDuplicates() == null || params.getDuplicates().stream().anyMatch(ref -> ref == null || ref.getLocation() == null || ref.getFieldId() == null)) {
             throw new IllegalArgumentException("Each duplicate to repair needs a location and a field id");
@@ -161,7 +167,7 @@ public class FieldDefinitionsService {
     }
 
     private void addDefinitionPath(@NotNull Set<String> paths, @Nullable String path) {
-        if (!StringUtils.isEmpty(path)) {
+        if (path != null && !path.isEmpty()) {
             paths.add(path.startsWith("/") ? path.substring(1) : path);
         }
     }
@@ -174,15 +180,18 @@ public class FieldDefinitionsService {
      * The global configuration, and that of a project group, is inherited by other projects, so it is neither
      * checked nor repaired. Without this an empty id would have to mean one of them.
      */
-    private void checkProjectGiven(@Nullable String projectId) {
-        if (StringUtils.isEmptyTrimmed(projectId)) {
+    private @NotNull String requireProject(@Nullable String projectId) {
+        if (projectId == null || projectId.isBlank()) {
             throw new IllegalArgumentException("Parameter 'projectId' should be provided");
         }
+        return projectId;
     }
 
     private void checkAccess(@NotNull String projectId) {
         if (!polarionService.userAuthorizedForRepair(projectId)) {
             throw new UnauthorizedException(XmlRepairPolarionService.MSG_NOT_AUTHORIZED_BY_ADMIN);
+        } else if (!polarionService.userCanModifyConfiguration(projectId)) {
+            throw new UnauthorizedException(MSG_NO_CONFIGURATION_PERMISSION);
         }
     }
 

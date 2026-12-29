@@ -326,13 +326,8 @@ public class DuplicateFieldDefinitionsRepairer {
         List<int[]> ranges = new ArrayList<>();
         int depth = 0;
         int fieldStart = -1;
-        int position = xml.indexOf('<');
+        int position = nextTag(xml, 0);
         while (position >= 0) {
-            int skipped = skipNonElement(xml, position);
-            if (skipped >= 0) {
-                position = xml.indexOf('<', skipped);
-                continue;
-            }
             int tagEnd = endOfTag(xml, position);
             if (tagEnd < 0) {
                 break;
@@ -356,9 +351,20 @@ public class DuplicateFieldDefinitionsRepairer {
                 }
                 depth++;
             }
-            position = xml.indexOf('<', tagEnd + 1);
+            position = nextTag(xml, tagEnd + 1);
         }
         return ranges;
+    }
+
+    /** The offset of the first tag from here on, past any comment, CDATA section and the like, or -1 if there is none. */
+    private int nextTag(@NotNull String xml, int from) {
+        int position = xml.indexOf('<', from);
+        int skipped = position < 0 ? -1 : skipNonElement(xml, position);
+        while (skipped >= 0) {
+            position = xml.indexOf('<', skipped);
+            skipped = position < 0 ? -1 : skipNonElement(xml, position);
+        }
+        return position;
     }
 
     /** The offset after the comment, CDATA section, processing instruction or DOCTYPE at this position, or -1 if it is a tag. */

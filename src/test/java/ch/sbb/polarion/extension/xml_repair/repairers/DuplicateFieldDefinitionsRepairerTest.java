@@ -260,23 +260,31 @@ class DuplicateFieldDefinitionsRepairerTest {
 
     @Test
     void testRepairLeavesTheRestOfTheFileUntouched() {
-        String xml = "<?xml version='1.0' encoding='UTF-8'?>\r\n"
-                + "<!-- <field id=\"a\"/> is only mentioned here -->\r\n"
-                + "<fields>\r\n"
-                + "\t<field   id=\"a\"\r\n\t\tname=\"A &gt; B\" type=\"string\" />\r\n"
-                + "\t<![CDATA[ <field id=\"a\"/> ]]>\r\n"
-                + "\t<field id=\"b\" name=\"B\" type=\"string\"><parameter name=\"x\" value=\"a>b\"/></field>\r\n"
-                + "\t<field name='A &gt; B' id='a' type='string'></field>\r\n"
-                + "\t<field id=\"b\" name=\"B\" type=\"string\">\r\n\t\t<parameter name=\"x\" value=\"a>b\"/>\r\n\t</field> <!-- trailing -->\r\n"
-                + "</fields>\r\n";
-        String expected = "<?xml version='1.0' encoding='UTF-8'?>\r\n"
-                + "<!-- <field id=\"a\"/> is only mentioned here -->\r\n"
-                + "<fields>\r\n"
-                + "\t<field   id=\"a\"\r\n\t\tname=\"A &gt; B\" type=\"string\" />\r\n"
-                + "\t<![CDATA[ <field id=\"a\"/> ]]>\r\n"
-                + "\t<field id=\"b\" name=\"B\" type=\"string\"><parameter name=\"x\" value=\"a>b\"/></field>\r\n"
-                + "\t <!-- trailing -->\r\n"
-                + "</fields>\r\n";
+        String xml = """
+                <?xml version='1.0' encoding='UTF-8'?>\r
+                <!-- <field id="a"/> is only mentioned here -->\r
+                <fields>\r
+                \t<field   id="a"\r
+                \t\tname="A &gt; B" type="string" />\r
+                \t<![CDATA[ <field id="a"/> ]]>\r
+                \t<field id="b" name="B" type="string"><parameter name="x" value="a>b"/></field>\r
+                \t<field name='A &gt; B' id='a' type='string'></field>\r
+                \t<field id="b" name="B" type="string">\r
+                \t\t<parameter name="x" value="a>b"/>\r
+                \t</field> <!-- trailing -->\r
+                </fields>\r
+                """;
+        String expected = """
+                <?xml version='1.0' encoding='UTF-8'?>\r
+                <!-- <field id="a"/> is only mentioned here -->\r
+                <fields>\r
+                \t<field   id="a"\r
+                \t\tname="A &gt; B" type="string" />\r
+                \t<![CDATA[ <field id="a"/> ]]>\r
+                \t<field id="b" name="B" type="string"><parameter name="x" value="a>b"/></field>\r
+                \t <!-- trailing -->\r
+                </fields>\r
+                """;
 
         DuplicateFieldDefinitionsRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("a", "b"), false);
 

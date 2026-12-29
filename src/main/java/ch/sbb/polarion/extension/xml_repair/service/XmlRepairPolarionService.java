@@ -51,6 +51,7 @@ import com.polarion.core.util.logging.Logger;
 import com.polarion.platform.IPlatformService;
 import com.polarion.platform.persistence.model.IPObject;
 import com.polarion.platform.persistence.model.IPObjectList;
+import com.polarion.platform.security.AdministrationPermission;
 import com.polarion.platform.security.ISecurityService;
 import com.polarion.platform.service.repository.IRepositoryService;
 import com.polarion.subterra.base.data.identification.IContextId;
@@ -503,6 +504,14 @@ public class XmlRepairPolarionService extends PolarionService {
             Collection<String> projectRoles = securityService.getRolesForUser(currentUser, projectContext);
             return projectRoles.stream().anyMatch(allowedRoles::contains);
         }
+    }
+
+    /**
+     * Whether Polarion itself lets the current user change the configuration of the project, which is what the
+     * project's administration asks for: the counterpart of {@code can().modify()} for files that are no entity.
+     */
+    public boolean userCanModifyConfiguration(@NotNull String projectId) {
+        return securityService.hasPermission(AdministrationPermission.forAction(AdministrationPermission.ACTION_MODIFY), getTrackerProject(projectId).getContextId());
     }
 
     public List<RepairerMeta> getRepairerMetas(EntityType entityType) {

@@ -130,7 +130,8 @@ the attribute is defined: the first declaration takes over. Compare the differen
 its option.
 
 The repair removes the lines of the declarations and leaves the rest of the file as it is; each changed file
-becomes one revision. It obeys the `Repair Authorization` setting below.
+becomes one revision. It obeys the `Repair Authorization` setting below, and the user also needs the Polarion
+permission to modify the administration of the project.
 
 ## Extension Configuration
 

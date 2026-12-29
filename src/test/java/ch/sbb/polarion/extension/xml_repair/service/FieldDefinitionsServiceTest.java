@@ -17,6 +17,7 @@ import com.polarion.subterra.base.location.Location;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -40,6 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -57,8 +60,14 @@ class FieldDefinitionsServiceTest {
     private static final String DOCUMENT_FIELDS = "/.polarion/documents/fields/custom-fields.xml";
 
     private static final String CLEAN = "<fields>\n    <field id=\"a\" name=\"A\" type=\"string\"/>\n</fields>\n";
-    private static final String DUPLICATED = "<fields>\n    <field id=\"a\" name=\"A\" type=\"string\"/>\n    <field id=\"a\" name=\"A\" type=\"string\"/>\n"
-            + "    <field id=\"b\" name=\"B\" type=\"string\"/>\n    <field id=\"b\" name=\"Other\" type=\"string\"/>\n</fields>\n";
+    private static final String DUPLICATED = """
+            <fields>
+                <field id="a" name="A" type="string"/>
+                <field id="a" name="A" type="string"/>
+                <field id="b" name="B" type="string"/>
+                <field id="b" name="Other" type="string"/>
+            </fields>
+            """;
 
     @Mock
     private XmlRepairPolarionService polarionService;
@@ -66,7 +75,7 @@ class FieldDefinitionsServiceTest {
     @Mock
     private IRepositoryConnection connection;
 
-    @Mock
+    @Mock(answer = Answers.RETURNS_DEEP_STUBS)
     private IProject project;
 
     @Mock
@@ -99,7 +108,9 @@ class FieldDefinitionsServiceTest {
         when(project.getLocation()).thenReturn(Location.getLocationWithRepository("default", PROJECT_ROOT));
         when(polarionService.getReadOnlyConnection(any())).thenReturn(connection);
         when(polarionService.getConnection(any())).thenReturn(connection);
+        when(project.can().read()).thenReturn(true);
         when(polarionService.userAuthorizedForRepair(PROJECT_ID)).thenReturn(true);
+        when(polarionService.userCanModifyConfiguration(PROJECT_ID)).thenReturn(true);
 
         when(connection.exists(any())).thenAnswer(invocation -> isFolder(invocation.getArgument(0)) || isFile(invocation.getArgument(0)));
         when(connection.isFolder(any())).thenAnswer(invocation -> isFolder(invocation.getArgument(0)));
@@ -209,7 +220,6 @@ class FieldDefinitionsServiceTest {
         verify(connection, never()).setContent(any(), any());
     }
 
-
     @Test
     void testScanReportsFileWhichCannotBeChecked() {
         files.put(PROJECT_ROOT + WORK_ITEM_FIELDS, "<fields><field></fields>");
@@ -236,8 +246,13 @@ class FieldDefinitionsServiceTest {
         ), results);
         ArgumentCaptor<InputStream> written = ArgumentCaptor.forClass(InputStream.class);
         verify(connection).setContent(eq(Location.getLocationWithRepository("default", path)), written.capture());
-        assertEquals("<fields>\n    <field id=\"a\" name=\"A\" type=\"string\"/>\n"
-                        + "    <field id=\"b\" name=\"B\" type=\"string\"/>\n    <field id=\"b\" name=\"Other\" type=\"string\"/>\n</fields>\n",
+        assertEquals("""
+                <fields>
+                    <field id="a" name="A" type="string"/>
+                    <field id="b" name="B" type="string"/>
+                    <field id="b" name="Other" type="string"/>
+                </fields>
+                """,
                 new String(written.getValue().readAllBytes(), StandardCharsets.UTF_8));
     }
 
@@ -257,10 +272,16 @@ class FieldDefinitionsServiceTest {
     @Test
     void testRepairDecidesPerFieldWhetherDifferingDeclarationsAreRemoved() throws IOException {
         String path = PROJECT_ROOT + REQUIREMENT_FIELDS;
-        files.put(path, "<fields>\n"
-                + "    <field id=\"b\" name=\"B\" type=\"string\"/>\n    <field id=\"b\" name=\"Other B\" type=\"string\"/>\n"
-                + "    <field id=\"c\" name=\"C\" type=\"string\"/>\n    <field id=\"c\" name=\"Other C\" type=\"string\"/>\n"
-                + "    <field id=\"d\" name=\"D\" type=\"string\"/>\n    <field id=\"d\" name=\"Other D\" type=\"string\"/>\n</fields>\n");
+        files.put(path, """
+                <fields>
+                    <field id="b" name="B" type="string"/>
+                    <field id="b" name="Other B" type="string"/>
+                    <field id="c" name="C" type="string"/>
+                    <field id="c" name="Other C" type="string"/>
+                    <field id="d" name="D" type="string"/>
+                    <field id="d" name="Other D" type="string"/>
+                </fields>
+                """);
 
         // the request says "remove", 'c' says "keep" for itself, 'b' says "remove" and 'd' says nothing
         List<DuplicateFieldRepairResult> results = service.repair(params(PROJECT_ID, true,
@@ -280,7 +301,7 @@ class FieldDefinitionsServiceTest {
     }
 
     @Test
-    void testRepairOfOneFieldOverridesTheRequestDefault() throws IOException {
+    void testRepairOfOneFieldOverridesTheRequestDefault() {
         String path = PROJECT_ROOT + REQUIREMENT_FIELDS;
         files.put(path, DUPLICATED);
 
@@ -336,7 +357,7 @@ class FieldDefinitionsServiceTest {
     void testRepairReportsWriteFailurePerField() {
         String path = PROJECT_ROOT + REQUIREMENT_FIELDS;
         files.put(path, DUPLICATED);
-        org.mockito.Mockito.doThrow(new IllegalStateException("no write access")).when(connection).setContent(any(), any());
+        doThrow(new IllegalStateException("no write access")).when(connection).setContent(any(), any());
 
         List<DuplicateFieldRepairResult> results = service.repair(params(PROJECT_ID, false, new DuplicateFieldRef(path, "a")));
 
@@ -347,7 +368,7 @@ class FieldDefinitionsServiceTest {
     void testFileInAnotherEncodingIsReportedAndNotWritten() {
         String path = PROJECT_ROOT + REQUIREMENT_FIELDS;
         files.put(path, DUPLICATED);
-        org.mockito.Mockito.doAnswer(invocation -> new ByteArrayInputStream(
+        doAnswer(invocation -> new ByteArrayInputStream(
                 DUPLICATED.replace("Other", "Gr\u00f6\u00dfe").getBytes(StandardCharsets.ISO_8859_1)))
                 .when(connection).getContent(any());
 
@@ -367,6 +388,26 @@ class FieldDefinitionsServiceTest {
         DuplicateFieldsRepairParams projectParams = params(PROJECT_ID, false);
         assertEquals(XmlRepairPolarionService.MSG_NOT_AUTHORIZED_BY_ADMIN, assertThrows(UnauthorizedException.class, () -> service.repair(projectParams)).getMessage());
         verify(connection, never()).setContent(any(), any());
+    }
+
+    @Test
+    void testRepairNeedsPermissionToModifyTheConfiguration() {
+        String path = PROJECT_ROOT + REQUIREMENT_FIELDS;
+        files.put(path, DUPLICATED);
+        when(polarionService.userCanModifyConfiguration(PROJECT_ID)).thenReturn(false);
+
+        DuplicateFieldsRepairParams params = params(PROJECT_ID, false, new DuplicateFieldRef(path, "a"));
+        assertEquals(FieldDefinitionsService.MSG_NO_CONFIGURATION_PERMISSION, assertThrows(UnauthorizedException.class, () -> service.repair(params)).getMessage());
+        verify(connection, never()).setContent(any(), any());
+    }
+
+    @Test
+    void testScanNeedsPermissionToReadTheProject() {
+        files.put(PROJECT_ROOT + REQUIREMENT_FIELDS, DUPLICATED);
+        when(project.can().read()).thenReturn(false);
+
+        assertEquals(FieldDefinitionsService.MSG_NO_READ_PERMISSION, assertThrows(UnauthorizedException.class, () -> service.scan(PROJECT_ID)).getMessage());
+        verify(connection, never()).getContent(any());
     }
 
     @Test

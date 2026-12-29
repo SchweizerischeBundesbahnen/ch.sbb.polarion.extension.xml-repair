@@ -66,6 +66,7 @@ import com.polarion.alm.tracker.model.baselinecollection.IBaselineCollectionElem
 import com.polarion.alm.tracker.model.ipi.IInternalBaselinesManager;
 import com.polarion.platform.IPlatformService;
 import com.polarion.platform.persistence.model.IPObjectList;
+import com.polarion.platform.security.AdministrationPermission;
 import com.polarion.platform.security.ISecurityService;
 import com.polarion.platform.security.PermissionDeniedException;
 import com.polarion.platform.service.repository.IRepositoryService;
@@ -789,6 +790,20 @@ class XmlRepairPolarionServiceTest {
         } finally {
             NamedSettingsRegistry.INSTANCE.clear();
         }
+    }
+
+    @Test
+    void testUserCanModifyConfigurationAsksPolarionForTheProject() {
+        when(projectService.getProject("projectId")).thenReturn(mock(IProject.class));
+        ITrackerProject trackerProjectMock = mock(ITrackerProject.class);
+        when(trackerService.getTrackerProject((IProject) any())).thenReturn(trackerProjectMock);
+        IContextId contextIdMock = mock(IContextId.class);
+        when(trackerProjectMock.getContextId()).thenReturn(contextIdMock);
+
+        assertFalse(polarionService.userCanModifyConfiguration("projectId"));
+
+        when(securityService.hasPermission(AdministrationPermission.forAction(AdministrationPermission.ACTION_MODIFY), contextIdMock)).thenReturn(true);
+        assertTrue(polarionService.userCanModifyConfiguration("projectId"));
     }
 
     @Test
