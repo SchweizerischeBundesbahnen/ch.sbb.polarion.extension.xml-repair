@@ -8,7 +8,7 @@ import Landing from './pages/Landing';
  * `feature` query parameter, e.g. `?feature=general-checks`. Every product surface has an explicit feature id:
  * XmlRepairNavigationExtender opens the node's entry page as `?feature=home&projectId=<id>` and its root nodes
  * open `?feature=general-checks` / `?feature=structural-link` / `?feature=purge-outdated-data` /
- * `?feature=attribute-duplicates`, while
+ * `?feature=custom-field-duplicates`, while
  * hivemodule.xml points the admin extenders at `?feature=about` / `?feature=authorization`.
  *
  * A missing or unknown feature (including the bare root `/`) renders the dev-only Landing stub - a scope

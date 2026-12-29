@@ -1,4 +1,4 @@
-package ch.sbb.polarion.extension.xml_repair.service.model.definitions;
+package ch.sbb.polarion.extension.xml_repair.service.model.duplicates;
 
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;

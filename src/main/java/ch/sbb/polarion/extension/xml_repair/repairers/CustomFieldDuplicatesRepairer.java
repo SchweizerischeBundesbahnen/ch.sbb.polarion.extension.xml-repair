@@ -1,21 +1,26 @@
 package ch.sbb.polarion.extension.xml_repair.repairers;
 
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DeclarationDifference;
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldDefinition;
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldRepairResult;
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.FieldDeclaration;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.DeclarationDifference;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicate;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicateRepairResult;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDeclaration;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
+import org.xml.sax.Attributes;
 import org.xml.sax.InputSource;
+import org.xml.sax.Locator;
 import org.xml.sax.SAXException;
+import org.xml.sax.helpers.DefaultHandler;
 
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
+import javax.xml.parsers.SAXParser;
+import javax.xml.parsers.SAXParserFactory;
 import java.io.IOException;
 import java.io.StringReader;
 import java.util.ArrayList;
@@ -40,15 +45,15 @@ import java.util.TreeMap;
  * <p>
  * Unlike the other repairers this one does not implement {@link IRepairer}: it works on a configuration file
  * rather than on a work item, document or test run, so there is no entity to scan. It backs the
- * "Attribute duplicates" page through {@code FieldDefinitionsService}, which reads and writes the files.
+ * "Custom field duplicates" page through {@code CustomFieldDuplicatesService}, which reads and writes the files.
  * <p>
  * The repair cuts the declarations out of the text and leaves every other character of the file as it was, so
  * the revision it makes shows nothing but the removed lines. The result is parsed again before it is returned,
  * and anything but exactly the expected declarations left is refused.
  */
-public class DuplicateFieldDefinitionsRepairer {
+public class CustomFieldDuplicatesRepairer {
 
-    public static final String NAME = "Duplicate Custom Field Definitions";
+    public static final String NAME = "Custom field duplicates";
 
     private static final String TAG_FIELDS = "fields";
     private static final String TAG_FIELD = "field";
@@ -56,15 +61,29 @@ public class DuplicateFieldDefinitionsRepairer {
     private static final String BYTE_ORDER_MARK = "\uFEFF";
 
     /** The file content after a repair, and what was done per requested field. */
-    public record Outcome(@NotNull String xml, @NotNull List<DuplicateFieldRepairResult> results) {
+    public record Outcome(@NotNull String xml, @NotNull List<CustomFieldDuplicateRepairResult> results) {
 
         public boolean changed(@NotNull String originalXml) {
             return !xml.equals(originalXml);
         }
     }
 
+    /** Where an element is written in the text: from {@code start} to {@code end}, its content without the tags in between. */
+    private record TextRange(int start, int contentStart, int contentEnd, int end) {
+
+        @NotNull String of(@NotNull String xml) {
+            return xml.substring(start, end);
+        }
+
+        /** What is written between the start and the end tag, null if there is nothing. */
+        @Nullable String contentOf(@NotNull String xml) {
+            String content = xml.substring(contentStart, contentEnd).strip();
+            return content.isEmpty() ? null : content;
+        }
+    }
+
     /** One {@code field} element: its place in the text, and a form that is equal for equal declarations. */
-    private record Declaration(@NotNull Element element, int position, int start, int end, @Nullable String id, @NotNull Canonical canonical) {
+    private record Declaration(@NotNull Element element, int position, @NotNull TextRange range, @Nullable String id, @NotNull Canonical canonical) {
     }
 
     /**
@@ -80,7 +99,7 @@ public class DuplicateFieldDefinitionsRepairer {
     }
 
     public String getDescription() {
-        return "Finds attributes which a custom fields configuration file declares more than once, and removes the subsequent declarations.";
+        return "Finds custom fields which a configuration file declares more than once, and removes the subsequent declarations.";
     }
 
     /**
@@ -89,18 +108,18 @@ public class DuplicateFieldDefinitionsRepairer {
      * @return one entry per field id declared more than once, in the order the ids first appear in the file
      * @throws IllegalArgumentException if the content is not well-formed XML
      */
-    public @NotNull List<DuplicateFieldDefinition> scan(@NotNull String location, @NotNull String xml) {
-        List<DuplicateFieldDefinition> duplicates = new ArrayList<>();
+    public @NotNull List<CustomFieldDuplicate> scan(@NotNull String location, @NotNull String xml) {
+        List<CustomFieldDuplicate> duplicates = new ArrayList<>();
         for (Map.Entry<String, List<Declaration>> entry : findDuplicates(readDeclarations(xml)).entrySet()) {
             List<Declaration> declarations = entry.getValue();
             Declaration first = declarations.get(0);
-            List<FieldDeclaration> fieldDeclarations = declarations.stream()
-                    .map(declaration -> new FieldDeclaration(declaration.position(), lineOf(xml, declaration.start()),
-                            attributesOf(declaration.element()), xml.substring(declaration.start(), declaration.end()),
+            List<CustomFieldDeclaration> fieldDeclarations = declarations.stream()
+                    .map(declaration -> new CustomFieldDeclaration(declaration.position(), lineOf(xml, declaration.range().start()),
+                            attributesOf(declaration.element()), declaration.range().of(xml),
                             declaration.canonical().equals(first.canonical())))
                     .toList();
             List<DeclarationDifference> differences = findDifferences(xml, declarations);
-            duplicates.add(new DuplicateFieldDefinition(location, entry.getKey(), differences.isEmpty(), fieldDeclarations, differences));
+            duplicates.add(new CustomFieldDuplicate(location, entry.getKey(), differences.isEmpty(), fieldDeclarations, differences));
         }
         return duplicates;
     }
@@ -139,13 +158,13 @@ public class DuplicateFieldDefinitionsRepairer {
         Map<String, List<Declaration>> duplicates = findDuplicates(declarations);
 
         List<Declaration> toRemove = new ArrayList<>();
-        List<DuplicateFieldRepairResult> results = new ArrayList<>();
+        List<CustomFieldDuplicateRepairResult> results = new ArrayList<>();
         for (Map.Entry<String, Boolean> field : removeDifferingByFieldId.entrySet()) {
             String fieldId = field.getKey();
             boolean removeDiffering = Boolean.TRUE.equals(field.getValue());
             List<Declaration> fieldDeclarations = duplicates.get(fieldId);
             if (fieldDeclarations == null) {
-                results.add(new DuplicateFieldRepairResult(location, fieldId, false, 0, 0,
+                results.add(new CustomFieldDuplicateRepairResult(location, fieldId, false, 0, 0,
                         "Issue does not exist anymore, possibly it was already fixed."));
                 continue;
             }
@@ -163,7 +182,7 @@ public class DuplicateFieldDefinitionsRepairer {
                 }
             }
             int kept = subsequent.size() - removed;
-            results.add(new DuplicateFieldRepairResult(location, fieldId, kept == 0, removed, kept, keptMessage(differing, lastKeptInEffect)));
+            results.add(new CustomFieldDuplicateRepairResult(location, fieldId, kept == 0, removed, kept, keptMessage(differing, lastKeptInEffect)));
         }
 
         String repaired = remove(xml, toRemove);
@@ -213,7 +232,7 @@ public class DuplicateFieldDefinitionsRepairer {
         }
         if (!allEqual(declarations.stream().map(declaration -> canonicalContent(declaration.element())).toList())) {
             differences.add(new DeclarationDifference(DeclarationDifference.NESTED_CONTENT,
-                    declarations.stream().map(declaration -> innerXml(xml.substring(declaration.start(), declaration.end()))).toList()));
+                    declarations.stream().map(declaration -> declaration.range().contentOf(xml)).toList()));
         }
         return differences;
     }
@@ -237,7 +256,7 @@ public class DuplicateFieldDefinitionsRepairer {
                 elements.add(element);
             }
         }
-        List<int[]> ranges = findFieldRanges(xml);
+        List<TextRange> ranges = findFieldRanges(xml);
         if (ranges.size() != elements.size()) {
             throw new IllegalStateException("Cannot locate the field declarations in the file: %d parsed, %d found in the text.".formatted(elements.size(), ranges.size()));
         }
@@ -245,7 +264,7 @@ public class DuplicateFieldDefinitionsRepairer {
         for (int i = 0; i < elements.size(); i++) {
             Element element = elements.get(i);
             String id = element.hasAttribute(ATTR_ID) ? element.getAttribute(ATTR_ID) : null;
-            declarations.add(new Declaration(element, i + 1, ranges.get(i)[0], ranges.get(i)[1], id, canonical(element)));
+            declarations.add(new Declaration(element, i + 1, ranges.get(i), id, canonical(element)));
         }
         return declarations;
     }
@@ -301,126 +320,91 @@ public class DuplicateFieldDefinitionsRepairer {
         text.setLength(0);
     }
 
-    /** What is written between the start and the end tag of a declaration, null if there is nothing. */
-    private @Nullable String innerXml(@NotNull String declarationXml) {
-        int startTagEnd = endOfTag(declarationXml, 0);
-        int endTagStart = declarationXml.lastIndexOf("</");
-        if (endTagStart <= startTagEnd) {
-            return null;
-        }
-        String inner = declarationXml.substring(startTagEnd + 1, endTagStart).strip();
-        return inner.isEmpty() ? null : inner;
-    }
-
     private int lineOf(@NotNull String xml, int offset) {
         return (int) xml.chars().limit(offset).filter(c -> c == '\n').count() + 1;
     }
 
     /**
-     * Where each direct {@code field} child of the root starts and ends in the text, as [start, end). The parser
-     * does not report positions, so the tags are walked here; comments, CDATA sections, processing instructions
-     * and a DOCTYPE are skipped, and a {@code >} inside an attribute value does not end a tag.
+     * Where each direct {@code field} child of the root is written. The DOM does not keep positions, so the text is
+     * read a second time with a SAX parser, which reports the position after each tag.
      */
-    @SuppressWarnings("java:S3776") // one linear walk over the markup, splitting it would only hide the state it carries
-    private @NotNull List<int[]> findFieldRanges(@NotNull String xml) {
-        List<int[]> ranges = new ArrayList<>();
-        int depth = 0;
-        int fieldStart = -1;
-        int position = nextTag(xml, 0);
-        while (position >= 0) {
-            int tagEnd = endOfTag(xml, position);
-            if (tagEnd < 0) {
-                break;
-            }
-            boolean closing = xml.charAt(position + 1) == '/';
-            boolean selfClosing = xml.charAt(tagEnd - 1) == '/';
-            boolean field = depth == 1 && TAG_FIELD.equals(tagName(xml, position + 1, tagEnd));
-            if (closing) {
-                depth--;
-                if (depth == 1 && fieldStart >= 0) {
-                    ranges.add(new int[]{fieldStart, tagEnd + 1});
-                    fieldStart = -1;
-                }
-            } else if (selfClosing) {
-                if (field) {
-                    ranges.add(new int[]{position, tagEnd + 1});
-                }
-            } else {
-                if (field) {
-                    fieldStart = position;
-                }
-                depth++;
-            }
-            position = nextTag(xml, tagEnd + 1);
+    private @NotNull List<TextRange> findFieldRanges(@NotNull String xml) {
+        int offset = xml.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK.length() : 0;
+        FieldRangesHandler handler = new FieldRangesHandler(xml, offset);
+        try {
+            SAXParser parser = SAXParserFactory.newDefaultInstance().newSAXParser();
+            parser.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+            parser.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+            // A lone carriage return would count as a line break. As a space it keeps every position and says the same.
+            parser.parse(new InputSource(new StringReader(xml.substring(offset).replace('\r', ' '))), handler);
+        } catch (ParserConfigurationException | SAXException | IOException e) {
+            throw new IllegalStateException("Cannot locate the field declarations in the file: %s".formatted(e.getMessage()), e);
         }
-        return ranges;
+        return handler.ranges;
     }
 
-    /** The offset of the first tag from here on, past any comment, CDATA section and the like, or -1 if there is none. */
-    private int nextTag(@NotNull String xml, int from) {
-        int position = xml.indexOf('<', from);
-        int skipped = position < 0 ? -1 : skipNonElement(xml, position);
-        while (skipped >= 0) {
-            position = xml.indexOf('<', skipped);
-            skipped = position < 0 ? -1 : skipNonElement(xml, position);
-        }
-        return position;
-    }
+    /**
+     * Collects the ranges of the direct {@code field} children of the root. A tag starts at the last {@code <} before
+     * the position the parser reports: XML does not allow this character within a tag.
+     */
+    private static final class FieldRangesHandler extends DefaultHandler {
+        private final List<TextRange> ranges = new ArrayList<>();
+        private final String xml;
+        private final List<Integer> lineStarts = new ArrayList<>();
+        private Locator locator;
+        private int depth;
+        private int start;
+        private int contentStart;
 
-    /** The offset after the comment, CDATA section, processing instruction or DOCTYPE at this position, or -1 if it is a tag. */
-    private int skipNonElement(@NotNull String xml, int position) {
-        if (xml.startsWith("<!--", position)) {
-            return after(xml, "-->", position);
-        } else if (xml.startsWith("<![CDATA[", position)) {
-            return after(xml, "]]>", position);
-        } else if (xml.startsWith("<?", position)) {
-            return after(xml, "?>", position);
-        } else if (xml.startsWith("<!", position)) {
-            int end = xml.indexOf('>', position);
-            int subset = xml.indexOf('[', position);
-            return subset >= 0 && subset < end ? after(xml, "]>", subset) : end + 1;
-        }
-        return -1;
-    }
-
-    private int after(@NotNull String xml, @NotNull String terminator, int from) {
-        int found = xml.indexOf(terminator, from);
-        return found < 0 ? xml.length() : found + terminator.length();
-    }
-
-    /** The offset of the {@code >} closing the tag which starts at the given offset, or -1. */
-    private int endOfTag(@NotNull String xml, int tagStart) {
-        char quote = 0;
-        for (int i = tagStart + 1; i < xml.length(); i++) {
-            char c = xml.charAt(i);
-            if (quote != 0) {
-                if (c == quote) {
-                    quote = 0;
-                }
-            } else if (c == '"' || c == '\'') {
-                quote = c;
-            } else if (c == '>') {
-                return i;
+        private FieldRangesHandler(@NotNull String xml, int offset) {
+            this.xml = xml;
+            lineStarts.add(offset);
+            for (int lineBreak = xml.indexOf('\n'); lineBreak >= 0; lineBreak = xml.indexOf('\n', lineBreak + 1)) {
+                lineStarts.add(lineBreak + 1);
             }
         }
-        return -1;
-    }
 
-    private @NotNull String tagName(@NotNull String xml, int from, int tagEnd) {
-        int start = xml.charAt(from) == '/' ? from + 1 : from;
-        int end = start;
-        while (end < tagEnd && !Character.isWhitespace(xml.charAt(end)) && xml.charAt(end) != '/') {
-            end++;
+        @Override
+        public void setDocumentLocator(Locator locator) {
+            this.locator = locator;
         }
-        return xml.substring(start, end);
+
+        @Override
+        public void startElement(String uri, String localName, String qName, Attributes attributes) {
+            if (depth == 1) {
+                contentStart = position();
+                start = tagStart(contentStart);
+            }
+            depth++;
+        }
+
+        @Override
+        public void endElement(String uri, String localName, String qName) {
+            depth--;
+            if (depth == 1 && TAG_FIELD.equals(qName)) {
+                int end = position();
+                int endTagStart = tagStart(end);
+                boolean selfClosing = endTagStart == start;
+                ranges.add(new TextRange(start, contentStart, selfClosing ? contentStart : endTagStart, end));
+            }
+        }
+
+        private int position() {
+            return lineStarts.get(locator.getLineNumber() - 1) + locator.getColumnNumber() - 1;
+        }
+
+        private int tagStart(int tagEnd) {
+            return xml.lastIndexOf('<', tagEnd - 1);
+        }
     }
 
     private @NotNull String remove(@NotNull String xml, @NotNull List<Declaration> declarations) {
         StringBuilder result = new StringBuilder(xml);
         declarations.stream()
-                .sorted(Comparator.comparingInt(Declaration::start).reversed())
-                .forEach(declaration -> {
-                    int[] range = withOwnLine(xml, declaration.start(), declaration.end());
+                .map(Declaration::range)
+                .sorted(Comparator.comparingInt(TextRange::start).reversed())
+                .forEach(textRange -> {
+                    int[] range = withOwnLine(xml, textRange.start(), textRange.end());
                     result.delete(range[0], range[1]);
                 });
         return result.toString();

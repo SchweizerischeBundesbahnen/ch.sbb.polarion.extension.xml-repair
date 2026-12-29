@@ -1,8 +1,8 @@
 package ch.sbb.polarion.extension.xml_repair.repairers;
 
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DeclarationDifference;
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldDefinition;
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldRepairResult;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.DeclarationDifference;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicate;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicateRepairResult;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class DuplicateFieldDefinitionsRepairerTest {
+class CustomFieldDuplicatesRepairerTest {
 
     private static final String LOCATION = "/elibrary/.polarion/tracker/fields/requirement-custom-fields.xml";
 
@@ -25,7 +25,7 @@ class DuplicateFieldDefinitionsRepairerTest {
     private static final String REQ_TYPE = "<field id=\"reqType\" name=\"Requirement Type\" required=\"true\" type=\"enum:reqtype\"/>";
     private static final String REQ_TYPE_OTHER = "<field id=\"reqType\" name=\"Req Type\" type=\"string\"/>";
 
-    private final DuplicateFieldDefinitionsRepairer repairer = new DuplicateFieldDefinitionsRepairer();
+    private final CustomFieldDuplicatesRepairer repairer = new CustomFieldDuplicatesRepairer();
 
     private static String file(String... fields) {
         StringBuilder xml = new StringBuilder(HEADER).append("<fields>\n");
@@ -37,7 +37,7 @@ class DuplicateFieldDefinitionsRepairerTest {
 
     @Test
     void testDisplayNameAndDescription() {
-        assertEquals("Duplicate Custom Field Definitions", repairer.getDisplayName());
+        assertEquals("Custom field duplicates", repairer.getDisplayName());
         assertNotNull(repairer.getDescription());
     }
 
@@ -65,10 +65,10 @@ class DuplicateFieldDefinitionsRepairerTest {
 
     @Test
     void testIdenticalDuplicateIsReported() {
-        List<DuplicateFieldDefinition> duplicates = repairer.scan(LOCATION, file(TARGET_VERSION, REQ_TYPE, TARGET_VERSION));
+        List<CustomFieldDuplicate> duplicates = repairer.scan(LOCATION, file(TARGET_VERSION, REQ_TYPE, TARGET_VERSION));
 
         assertEquals(1, duplicates.size());
-        DuplicateFieldDefinition duplicate = duplicates.get(0);
+        CustomFieldDuplicate duplicate = duplicates.get(0);
         assertEquals(LOCATION, duplicate.location());
         assertEquals("targetVersion", duplicate.fieldId());
         assertTrue(duplicate.identical());
@@ -87,7 +87,7 @@ class DuplicateFieldDefinitionsRepairerTest {
     void testSameDeclarationWrittenDifferentlyIsIdentical() {
         String reordered = "<field type='enum:@plan'   name=\"Target Version\" id=\"targetVersion\" description=\"Target release\"></field>";
 
-        List<DuplicateFieldDefinition> duplicates = repairer.scan(LOCATION, file(TARGET_VERSION, reordered));
+        List<CustomFieldDuplicate> duplicates = repairer.scan(LOCATION, file(TARGET_VERSION, reordered));
 
         assertEquals(1, duplicates.size());
         assertTrue(duplicates.get(0).identical());
@@ -95,10 +95,10 @@ class DuplicateFieldDefinitionsRepairerTest {
 
     @Test
     void testDifferencesAreReportedPerAttribute() {
-        List<DuplicateFieldDefinition> duplicates = repairer.scan(LOCATION, file(REQ_TYPE, TARGET_VERSION, REQ_TYPE_OTHER));
+        List<CustomFieldDuplicate> duplicates = repairer.scan(LOCATION, file(REQ_TYPE, TARGET_VERSION, REQ_TYPE_OTHER));
 
         assertEquals(1, duplicates.size());
-        DuplicateFieldDefinition duplicate = duplicates.get(0);
+        CustomFieldDuplicate duplicate = duplicates.get(0);
         assertEquals("reqType", duplicate.fieldId());
         assertFalse(duplicate.identical());
         assertFalse(duplicate.declarations().get(1).sameAsFirst());
@@ -115,7 +115,7 @@ class DuplicateFieldDefinitionsRepairerTest {
         String withOtherParameter = "<field id=\"calc\" name=\"Calc\" type=\"string\"><parameter name=\"a\" value=\"2\"/></field>";
         String withoutParameter = "<field id=\"calc\" name=\"Calc\" type=\"string\"/>";
 
-        List<DuplicateFieldDefinition> duplicates = repairer.scan(LOCATION, file(withParameter, withOtherParameter, withoutParameter));
+        List<CustomFieldDuplicate> duplicates = repairer.scan(LOCATION, file(withParameter, withOtherParameter, withoutParameter));
 
         assertEquals(1, duplicates.size());
         assertEquals(List.of(new DeclarationDifference(DeclarationDifference.NESTED_CONTENT,
@@ -126,7 +126,7 @@ class DuplicateFieldDefinitionsRepairerTest {
 
     @Test
     void testOnlyDeclarationsEqualToTheFirstAreMarkedSame() {
-        List<DuplicateFieldDefinition> duplicates = repairer.scan(LOCATION, file(REQ_TYPE, REQ_TYPE_OTHER, REQ_TYPE));
+        List<CustomFieldDuplicate> duplicates = repairer.scan(LOCATION, file(REQ_TYPE, REQ_TYPE_OTHER, REQ_TYPE));
 
         assertFalse(duplicates.get(0).identical());
         assertFalse(duplicates.get(0).declarations().get(1).sameAsFirst());
@@ -149,11 +149,11 @@ class DuplicateFieldDefinitionsRepairerTest {
     void testRepairRemovesIdenticalDeclarationWithItsLine() {
         String xml = file(TARGET_VERSION, REQ_TYPE, TARGET_VERSION);
 
-        DuplicateFieldDefinitionsRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("targetVersion"), false);
+        CustomFieldDuplicatesRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("targetVersion"), false);
 
         assertEquals(file(TARGET_VERSION, REQ_TYPE), outcome.xml());
         assertTrue(outcome.changed(xml));
-        assertEquals(List.of(new DuplicateFieldRepairResult(LOCATION, "targetVersion", true, 1, 0, null)), outcome.results());
+        assertEquals(List.of(new CustomFieldDuplicateRepairResult(LOCATION, "targetVersion", true, 1, 0, null)), outcome.results());
         assertTrue(repairer.scan(LOCATION, outcome.xml()).isEmpty());
     }
 
@@ -161,11 +161,11 @@ class DuplicateFieldDefinitionsRepairerTest {
     void testRepairKeepsDifferingDeclarationByDefault() {
         String xml = file(REQ_TYPE, REQ_TYPE_OTHER);
 
-        DuplicateFieldDefinitionsRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("reqType"), false);
+        CustomFieldDuplicatesRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("reqType"), false);
 
         assertEquals(xml, outcome.xml());
         assertFalse(outcome.changed(xml));
-        DuplicateFieldRepairResult result = outcome.results().get(0);
+        CustomFieldDuplicateRepairResult result = outcome.results().get(0);
         assertFalse(result.success());
         assertEquals(0, result.removed());
         assertEquals(1, result.kept());
@@ -176,10 +176,10 @@ class DuplicateFieldDefinitionsRepairerTest {
     void testRepairRemovesTheSameAndKeepsTheDiffering() {
         String xml = file(REQ_TYPE, REQ_TYPE_OTHER, REQ_TYPE, REQ_TYPE_OTHER);
 
-        DuplicateFieldDefinitionsRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("reqType"), false);
+        CustomFieldDuplicatesRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("reqType"), false);
 
         assertEquals(file(REQ_TYPE, REQ_TYPE_OTHER, REQ_TYPE_OTHER), outcome.xml());
-        DuplicateFieldRepairResult result = outcome.results().get(0);
+        CustomFieldDuplicateRepairResult result = outcome.results().get(0);
         assertFalse(result.success());
         assertEquals(1, result.removed());
         assertEquals(2, result.kept());
@@ -190,11 +190,11 @@ class DuplicateFieldDefinitionsRepairerTest {
     void testRepairKeepsTheLastDeclarationInEffect() {
         String xml = file(REQ_TYPE, REQ_TYPE, REQ_TYPE_OTHER, REQ_TYPE);
 
-        DuplicateFieldDefinitionsRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("reqType"), false);
+        CustomFieldDuplicatesRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("reqType"), false);
 
         // Polarion applies the last one: without it the differing one would define the field
         assertEquals(file(REQ_TYPE, REQ_TYPE_OTHER, REQ_TYPE), outcome.xml());
-        assertEquals(List.of(new DuplicateFieldRepairResult(LOCATION, "reqType", false, 1, 2,
+        assertEquals(List.of(new CustomFieldDuplicateRepairResult(LOCATION, "reqType", false, 1, 2,
                 "1 subsequent declaration differs from the first one and was kept. The last declaration was kept too, it is the one Polarion applies.")), outcome.results());
     }
 
@@ -210,7 +210,7 @@ class DuplicateFieldDefinitionsRepairerTest {
     void testNestedTextIsCompared() {
         String xml = file("<field id=\"a\">x<b/>y</field>", "<field id=\"a\"> x <b/><![CDATA[y]]></field>", "<field id=\"a\">x<b/>z</field>");
 
-        DuplicateFieldDefinition duplicate = repairer.scan(LOCATION, xml).get(0);
+        CustomFieldDuplicate duplicate = repairer.scan(LOCATION, xml).get(0);
 
         assertTrue(duplicate.declarations().get(1).sameAsFirst());
         assertFalse(duplicate.declarations().get(2).sameAsFirst());
@@ -228,17 +228,17 @@ class DuplicateFieldDefinitionsRepairerTest {
     void testRepairRemovesDifferingDeclarationsWhenAsked() {
         String xml = file(REQ_TYPE, TARGET_VERSION, REQ_TYPE_OTHER, REQ_TYPE);
 
-        DuplicateFieldDefinitionsRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("reqType"), true);
+        CustomFieldDuplicatesRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("reqType"), true);
 
         assertEquals(file(REQ_TYPE, TARGET_VERSION), outcome.xml());
-        assertEquals(List.of(new DuplicateFieldRepairResult(LOCATION, "reqType", true, 2, 0, null)), outcome.results());
+        assertEquals(List.of(new CustomFieldDuplicateRepairResult(LOCATION, "reqType", true, 2, 0, null)), outcome.results());
     }
 
     @Test
     void testRepairTouchesOnlyTheRequestedFields() {
         String xml = file(TARGET_VERSION, REQ_TYPE, TARGET_VERSION, REQ_TYPE);
 
-        DuplicateFieldDefinitionsRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("reqType", "reqType"), false);
+        CustomFieldDuplicatesRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("reqType", "reqType"), false);
 
         assertEquals(file(TARGET_VERSION, REQ_TYPE, TARGET_VERSION), outcome.xml());
         assertEquals(1, outcome.results().size());
@@ -248,7 +248,7 @@ class DuplicateFieldDefinitionsRepairerTest {
     void testRepairOfFieldWhichIsNotDuplicatedAnymore() {
         String xml = file(TARGET_VERSION, REQ_TYPE);
 
-        DuplicateFieldDefinitionsRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("targetVersion", "unknown"), false);
+        CustomFieldDuplicatesRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("targetVersion", "unknown"), false);
 
         assertEquals(xml, outcome.xml());
         assertEquals(2, outcome.results().size());
@@ -286,26 +286,35 @@ class DuplicateFieldDefinitionsRepairerTest {
                 </fields>\r
                 """;
 
-        DuplicateFieldDefinitionsRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("a", "b"), false);
+        CustomFieldDuplicatesRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("a", "b"), false);
 
         assertEquals(expected, outcome.xml());
-        assertTrue(outcome.results().stream().allMatch(DuplicateFieldRepairResult::success));
+        assertTrue(outcome.results().stream().allMatch(CustomFieldDuplicateRepairResult::success));
     }
 
     @Test
     void testRepairOfDeclarationsOnOneLine() {
         String xml = "<fields>" + TARGET_VERSION + TARGET_VERSION + "</fields>";
 
-        DuplicateFieldDefinitionsRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("targetVersion"), false);
+        CustomFieldDuplicatesRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("targetVersion"), false);
 
         assertEquals("<fields>" + TARGET_VERSION + "</fields>", outcome.xml());
+    }
+
+    @Test
+    void testRepairWithLoneCarriageReturns() {
+        String xml = "<fields>\r" + TARGET_VERSION + "\r\n\r" + TARGET_VERSION + "\r</fields>";
+
+        CustomFieldDuplicatesRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("targetVersion"), false);
+
+        assertEquals("<fields>\r" + TARGET_VERSION + "\r\n\r\r</fields>", outcome.xml());
     }
 
     @Test
     void testRepairWithDoctype() {
         String xml = "<!DOCTYPE fields [<!ELEMENT fields (field*)>]>\n<fields>\n" + TARGET_VERSION + "\n" + TARGET_VERSION + "\n</fields>";
 
-        DuplicateFieldDefinitionsRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("targetVersion"), false);
+        CustomFieldDuplicatesRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("targetVersion"), false);
 
         assertEquals("<!DOCTYPE fields [<!ELEMENT fields (field*)>]>\n<fields>\n" + TARGET_VERSION + "\n</fields>", outcome.xml());
         assertNull(outcome.results().get(0).message());

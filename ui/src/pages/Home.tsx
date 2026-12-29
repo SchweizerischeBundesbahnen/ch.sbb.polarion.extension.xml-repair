@@ -1,5 +1,5 @@
 import { PageLayout } from '@sbb-polarion/react-sbb-polarion';
-import { ATTRIBUTE_DUPLICATES, GENERAL_CHECKS, PURGE_OUTDATED_DATA, STRUCTURAL_LINK } from '../navigation';
+import { CUSTOM_FIELD_DUPLICATES, GENERAL_CHECKS, PURGE_OUTDATED_DATA, STRUCTURAL_LINK } from '../navigation';
 import { navigateSelf, navigateShell } from '../services/shell';
 
 /** The topic path of a sub-topic: Polarion's own topic URL with the node id appended. */
@@ -27,9 +27,9 @@ const PAGES = [
     description: 'Clear attributes which are filled but no longer defined as custom fields.',
   },
   {
-    id: ATTRIBUTE_DUPLICATES,
-    label: 'Attribute duplicates',
-    description: 'Remove attributes which a custom fields configuration declares more than once.',
+    id: CUSTOM_FIELD_DUPLICATES,
+    label: 'Custom field duplicates',
+    description: 'Remove custom fields which a configuration declares more than once.',
   },
 ];
 

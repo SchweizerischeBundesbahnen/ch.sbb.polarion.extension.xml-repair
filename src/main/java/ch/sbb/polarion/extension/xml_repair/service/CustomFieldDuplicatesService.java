@@ -1,12 +1,12 @@
 package ch.sbb.polarion.extension.xml_repair.service;
 
 import ch.sbb.polarion.extension.generic.rest.exception.UnauthorizedException;
-import ch.sbb.polarion.extension.xml_repair.repairers.DuplicateFieldDefinitionsRepairer;
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldDefinition;
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldRef;
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldRepairResult;
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldsRepairParams;
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldsScanResult;
+import ch.sbb.polarion.extension.xml_repair.repairers.CustomFieldDuplicatesRepairer;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicate;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicateRef;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicateRepairResult;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicatesRepairParams;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicatesScanResult;
 import com.polarion.core.util.logging.Logger;
 import com.polarion.platform.core.PlatformContext;
 import com.polarion.platform.persistence.ICustomFieldsService;
@@ -35,29 +35,29 @@ import java.util.TreeSet;
 
 /**
  * Checks the custom fields configuration files of a project for fields declared more than once, and
- * repairs them. The work on the content is {@link DuplicateFieldDefinitionsRepairer}'s; this class
+ * repairs them. The work on the content is {@link CustomFieldDuplicatesRepairer}'s; this class
  * finds the files and reads and writes them.
  * <p>
  * It is a service of its own, apart from the scan and repair of {@link XmlRepairPolarionService}, because those
  * walk the entities a query returns, and a configuration file is not one.
  */
-public class FieldDefinitionsService {
+public class CustomFieldDuplicatesService {
 
     static final String MSG_NO_CONFIGURATION_PERMISSION = "Current user is not allowed to modify the configuration of the project.";
     static final String MSG_NO_READ_PERMISSION = "Current user is not allowed to read the project.";
 
-    private static final Logger logger = Logger.getLogger(FieldDefinitionsService.class);
+    private static final Logger logger = Logger.getLogger(CustomFieldDuplicatesService.class);
 
     private final XmlRepairPolarionService polarionService;
     private final IPrototypeService prototypeService;
-    private final DuplicateFieldDefinitionsRepairer repairer = new DuplicateFieldDefinitionsRepairer();
+    private final CustomFieldDuplicatesRepairer repairer = new CustomFieldDuplicatesRepairer();
 
-    public FieldDefinitionsService(@NotNull XmlRepairPolarionService polarionService) {
+    public CustomFieldDuplicatesService(@NotNull XmlRepairPolarionService polarionService) {
         this(polarionService, PlatformContext.getPlatform().lookupService(IPrototypeService.class));
     }
 
     @VisibleForTesting
-    FieldDefinitionsService(@NotNull XmlRepairPolarionService polarionService, @NotNull IPrototypeService prototypeService) {
+    CustomFieldDuplicatesService(@NotNull XmlRepairPolarionService polarionService, @NotNull IPrototypeService prototypeService) {
         this.polarionService = polarionService;
         this.prototypeService = prototypeService;
     }
@@ -67,13 +67,13 @@ public class FieldDefinitionsService {
      * @throws IllegalArgumentException if no project is given
      * @throws UnauthorizedException    if the user may not read the project
      */
-    public @NotNull DuplicateFieldsScanResult scan(@Nullable String projectId) {
+    public @NotNull CustomFieldDuplicatesScanResult scan(@Nullable String projectId) {
         String checkedProjectId = requireProject(projectId);
         if (!polarionService.getProject(checkedProjectId).can().read()) {
             throw new UnauthorizedException(MSG_NO_READ_PERMISSION);
         }
         List<String> files = new ArrayList<>();
-        List<DuplicateFieldDefinition> duplicates = new ArrayList<>();
+        List<CustomFieldDuplicate> duplicates = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
         for (ILocation file : findDefinitionFiles(checkedProjectId).values()) {
             String path = file.getLocationPath();
@@ -85,7 +85,7 @@ public class FieldDefinitionsService {
                 warnings.add("%s: %s".formatted(path, e.getMessage()));
             }
         }
-        return new DuplicateFieldsScanResult(files, duplicates, warnings);
+        return new CustomFieldDuplicatesScanResult(files, duplicates, warnings);
     }
 
     /**
@@ -97,7 +97,7 @@ public class FieldDefinitionsService {
      *                                  Polarion does not let the user change its configuration
      * @throws IllegalArgumentException if no project is given, or a duplicate lacks its location or field id
      */
-    public @NotNull List<DuplicateFieldRepairResult> repair(@NotNull DuplicateFieldsRepairParams params) {
+    public @NotNull List<CustomFieldDuplicateRepairResult> repair(@NotNull CustomFieldDuplicatesRepairParams params) {
         String projectId = requireProject(params.getProjectId());
         checkAccess(projectId);
         if (params.getDuplicates() == null || params.getDuplicates().stream().anyMatch(ref -> ref == null || ref.getLocation() == null || ref.getFieldId() == null)) {
@@ -108,29 +108,29 @@ public class FieldDefinitionsService {
         Map<String, ILocation> knownFiles = findDefinitionFiles(projectId);
         // Per file: the fields to repair, each with whether its differing declarations are removed too.
         Map<String, Map<String, Boolean>> fieldsByFile = new LinkedHashMap<>();
-        for (DuplicateFieldRef ref : params.getDuplicates()) {
+        for (CustomFieldDuplicateRef ref : params.getDuplicates()) {
             boolean removeDiffering = ref.getRemoveDiffering() != null ? ref.getRemoveDiffering() : params.isRemoveDiffering();
             // A field named twice loses its differing declarations only if every mention asks for it.
             fieldsByFile.computeIfAbsent(ref.getLocation(), location -> new LinkedHashMap<>()).merge(ref.getFieldId(), removeDiffering, Boolean::logicalAnd);
         }
 
-        Map<DuplicateFieldRef, DuplicateFieldRepairResult> results = new LinkedHashMap<>();
+        Map<CustomFieldDuplicateRef, CustomFieldDuplicateRepairResult> results = new LinkedHashMap<>();
         for (Map.Entry<String, Map<String, Boolean>> entry : fieldsByFile.entrySet()) {
             String path = entry.getKey();
             repairFile(path, knownFiles.get(path), entry.getValue())
-                    .forEach(result -> results.put(new DuplicateFieldRef(result.location(), result.fieldId()), result));
+                    .forEach(result -> results.put(new CustomFieldDuplicateRef(result.location(), result.fieldId()), result));
         }
-        return params.getDuplicates().stream().map(ref -> results.get(new DuplicateFieldRef(ref.getLocation(), ref.getFieldId()))).toList();
+        return params.getDuplicates().stream().map(ref -> results.get(new CustomFieldDuplicateRef(ref.getLocation(), ref.getFieldId()))).toList();
     }
 
-    private @NotNull List<DuplicateFieldRepairResult> repairFile(@NotNull String path, @Nullable ILocation file, @NotNull Map<String, Boolean> removeDifferingByFieldId) {
+    private @NotNull List<CustomFieldDuplicateRepairResult> repairFile(@NotNull String path, @Nullable ILocation file, @NotNull Map<String, Boolean> removeDifferingByFieldId) {
         List<String> fieldIds = List.copyOf(removeDifferingByFieldId.keySet());
         if (file == null) {
             return failed(path, fieldIds, "Not a custom fields configuration file of this project.");
         }
         try {
             String xml = read(file);
-            DuplicateFieldDefinitionsRepairer.Outcome outcome = repairer.repair(path, xml, removeDifferingByFieldId);
+            CustomFieldDuplicatesRepairer.Outcome outcome = repairer.repair(path, xml, removeDifferingByFieldId);
             if (outcome.changed(xml)) {
                 polarionService.getConnection(file).setContent(file, new ByteArrayInputStream(outcome.xml().getBytes(StandardCharsets.UTF_8)));
             }
@@ -172,8 +172,8 @@ public class FieldDefinitionsService {
         }
     }
 
-    private @NotNull List<DuplicateFieldRepairResult> failed(@NotNull String path, @NotNull List<String> fieldIds, @NotNull String message) {
-        return fieldIds.stream().distinct().map(fieldId -> new DuplicateFieldRepairResult(path, fieldId, false, 0, 0, message)).toList();
+    private @NotNull List<CustomFieldDuplicateRepairResult> failed(@NotNull String path, @NotNull List<String> fieldIds, @NotNull String message) {
+        return fieldIds.stream().distinct().map(fieldId -> new CustomFieldDuplicateRepairResult(path, fieldId, false, 0, 0, message)).toList();
     }
 
     /**

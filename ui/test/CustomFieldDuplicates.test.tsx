@@ -2,24 +2,24 @@ import { pageViolations } from '@sbb-polarion/react-sbb-polarion/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react';
 import App from '../src/App';
-import type { DuplicateFieldsRepairParams } from '../src/types';
-import { ATTRIBUTE_DUPLICATES_REPAIR_RESULT, ATTRIBUTE_DUPLICATES_SCAN_RESULT } from './fixtures';
+import type { CustomFieldDuplicatesRepairParams } from '../src/types';
+import { CUSTOM_FIELD_DUPLICATES_REPAIR_RESULT, CUSTOM_FIELD_DUPLICATES_SCAN_RESULT } from './fixtures';
 import { type FetchMock, type Route, installFetchMock, jsonResponse } from './mockFetch';
 
-// The Attribute duplicates page. It has no entities and no jobs: one GET lists the attributes a
+// The Custom field duplicates page. It has no entities and no jobs: one GET lists the custom fields a
 // configuration file declares more than once, one POST removes the repeats of the ticked ones.
 
 const origUrl = window.location.pathname + window.location.search;
 
 const SCAN: Route = {
   method: 'GET',
-  match: /\/field-definitions\/duplicates\?/,
-  json: ATTRIBUTE_DUPLICATES_SCAN_RESULT,
+  match: /\/custom-field-duplicates\?/,
+  json: CUSTOM_FIELD_DUPLICATES_SCAN_RESULT,
 };
 const REPAIR: Route = {
   method: 'POST',
-  match: /\/field-definitions\/duplicates\/repair$/,
-  json: ATTRIBUTE_DUPLICATES_REPAIR_RESULT,
+  match: /\/custom-field-duplicates\/repair$/,
+  json: CUSTOM_FIELD_DUPLICATES_REPAIR_RESULT,
 };
 
 afterEach(() => {
@@ -52,7 +52,7 @@ const rows = () => Array.from(document.querySelectorAll<HTMLTableRowElement>('.d
 
 async function mount(routes: Route[] = [SCAN, REPAIR], query = 'projectId=elibrary&'): Promise<FetchMock> {
   const fetchMock = installFetchMock(routes);
-  window.history.replaceState({}, '', `?feature=attribute-duplicates&${query}embedded=true`);
+  window.history.replaceState({}, '', `?feature=custom-field-duplicates&${query}embedded=true`);
   render(<App />);
   await vi.waitFor(() => expect(document.querySelector('.form-section')).not.toBeNull());
   return fetchMock;
@@ -63,13 +63,13 @@ async function runScan() {
   await vi.waitFor(() => expect(document.querySelector('.definitions-summary')).not.toBeNull());
 }
 
-const repairBody = (fetchMock: FetchMock): DuplicateFieldsRepairParams => {
+const repairBody = (fetchMock: FetchMock): CustomFieldDuplicatesRepairParams => {
   const call = fetchMock.mock.calls.find(([url, init]) => String(url).endsWith('/repair') && init?.method === 'POST');
   if (!call) throw new Error('no repair request');
   return JSON.parse(String(call[1]?.body));
 };
 
-describe('Attribute duplicates page', () => {
+describe('Custom field duplicates page', () => {
   it('names the scope it checks and scans nothing on its own', async () => {
     const fetchMock = await mount();
 
@@ -89,13 +89,13 @@ describe('Attribute duplicates page', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('lists the duplicated attributes with their differences', async () => {
+  it('lists the duplicated custom fields with their differences', async () => {
     const fetchMock = await mount();
     await runScan();
 
-    expect(String(fetchMock.mock.calls[0][0])).toContain('/field-definitions/duplicates?projectId=elibrary');
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/custom-field-duplicates?projectId=elibrary');
     expect(document.querySelector('.definitions-summary')?.textContent).toContain('2 configuration file(s) checked');
-    expect(document.querySelector('.definitions-summary')?.textContent).toContain('2 attribute(s) declared');
+    expect(document.querySelector('.definitions-summary')?.textContent).toContain('2 custom field(s) declared');
     expect(rows().length).toBe(2);
     expect(rows()[0].textContent).toContain('targetVersion');
     expect(rows()[0].textContent).toContain('2 (lines 3, 5)');
@@ -116,7 +116,7 @@ describe('Attribute duplicates page', () => {
     await mount([{ ...SCAN, json: { files: ['/elibrary/a-custom-fields.xml'], duplicates: [], warnings: [] } }]);
     await runScan();
 
-    expect(document.querySelector('.definitions-summary')?.textContent).toContain('0 attribute(s) declared');
+    expect(document.querySelector('.definitions-summary')?.textContent).toContain('0 custom field(s) declared');
     expect(document.querySelector('.definitions-table')).toBeNull();
     expect(() => button('Repair')).toThrow();
   });
@@ -138,13 +138,13 @@ describe('Attribute duplicates page', () => {
     expect(document.querySelector('.definitions-summary')).toBeNull();
   });
 
-  it('repairs only the ticked attributes, keeping differing declarations by default', async () => {
+  it('repairs only the ticked custom fields, keeping differing declarations by default', async () => {
     const fetchMock = await mount();
     await runScan();
 
     expect(button('Repair').disabled).toBe(true);
-    checkbox('Select attribute targetVersion').click();
-    await vi.waitFor(() => expect(button('Repair').textContent).toBe('Repair (attributes: 1)'));
+    checkbox('Select custom field targetVersion').click();
+    await vi.waitFor(() => expect(button('Repair').textContent).toBe('Repair (custom fields: 1)'));
     button('Repair').click();
 
     await vi.waitFor(() => expect(rows()[0].className).toBe('row-fixed'));
@@ -159,8 +159,8 @@ describe('Attribute duplicates page', () => {
       ],
     });
     expect(rows()[0].textContent).toContain('Repaired, 1 removed');
-    expect(checkbox('Select attribute targetVersion').disabled).toBe(true);
-    // the route answers for both attributes, but only the ticked one was asked for and is on display as repaired
+    expect(checkbox('Select custom field targetVersion').disabled).toBe(true);
+    // the route answers for both custom fields, but only the ticked one was asked for and is on display as repaired
     expect(rows()[1].className).toBe('row-failed');
   });
 
@@ -168,17 +168,17 @@ describe('Attribute duplicates page', () => {
     const fetchMock = await mount();
     await runScan();
 
-    checkbox('Select all attributes').click();
-    await vi.waitFor(() => expect(button('Repair').textContent).toBe('Repair (attributes: 2)'));
+    checkbox('Select all custom fields').click();
+    await vi.waitFor(() => expect(button('Repair').textContent).toBe('Repair (custom fields: 2)'));
     button('Repair').click();
 
     await vi.waitFor(() => expect(rows()[1].className).toBe('row-failed'));
     expect(repairBody(fetchMock).duplicates.map((duplicate) => duplicate.removeDiffering)).toEqual([false, false]);
     expect(rows()[1].textContent).toContain('1 subsequent declaration differs from the first one and was kept.');
-    // the attribute which is still duplicated can be ticked again, the repaired one cannot
-    checkbox('Select all attributes').click();
-    await vi.waitFor(() => expect(button('Repair').textContent).toBe('Repair (attributes: 1)'));
-    checkbox('Select all attributes').click();
+    // the custom field which is still duplicated can be ticked again, the repaired one cannot
+    checkbox('Select all custom fields').click();
+    await vi.waitFor(() => expect(button('Repair').textContent).toBe('Repair (custom fields: 1)'));
+    checkbox('Select all custom fields').click();
     await vi.waitFor(() => expect(button('Repair').textContent).toBe('Repair'));
   });
 
@@ -191,23 +191,23 @@ describe('Attribute duplicates page', () => {
     expect(rows()[1].textContent).toContain('Remove even though they differ');
   });
 
-  it('removes differing declarations of the attribute it is ticked for, and selects that attribute', async () => {
+  it('removes differing declarations of the custom field it is ticked for, and selects that custom field', async () => {
     const fetchMock = await mount([
       SCAN,
       {
         ...REPAIR,
         json: [
-          ATTRIBUTE_DUPLICATES_REPAIR_RESULT[0],
-          { ...ATTRIBUTE_DUPLICATES_REPAIR_RESULT[1], success: true, removed: 1, kept: 0, message: null },
+          CUSTOM_FIELD_DUPLICATES_REPAIR_RESULT[0],
+          { ...CUSTOM_FIELD_DUPLICATES_REPAIR_RESULT[1], success: true, removed: 1, kept: 0, message: null },
         ],
       },
     ]);
     await runScan();
     checkbox('Remove even though they differ: reqType').click();
-    await vi.waitFor(() => expect(button('Repair').textContent).toBe('Repair (attributes: 1)'));
-    expect(checkbox('Select attribute reqType').checked).toBe(true);
-    checkbox('Select attribute targetVersion').click();
-    await vi.waitFor(() => expect(button('Repair').textContent).toBe('Repair (attributes: 2)'));
+    await vi.waitFor(() => expect(button('Repair').textContent).toBe('Repair (custom fields: 1)'));
+    expect(checkbox('Select custom field reqType').checked).toBe(true);
+    checkbox('Select custom field targetVersion').click();
+    await vi.waitFor(() => expect(button('Repair').textContent).toBe('Repair (custom fields: 2)'));
     button('Repair').click();
 
     await vi.waitFor(() => expect(rows()[1].className).toBe('row-fixed'));
@@ -217,7 +217,7 @@ describe('Attribute duplicates page', () => {
       ['reqType', true],
     ]);
     expect(body.removeDiffering).toBeUndefined();
-    // a repaired attribute has no declarations left to decide about
+    // a repaired custom field has no declarations left to decide about
     expect(document.querySelector('input[aria-label="Remove even though they differ: reqType"]')).toBeNull();
   });
 
@@ -230,13 +230,13 @@ describe('Attribute duplicates page', () => {
 
     await runScan();
     await vi.waitFor(() => expect(checkbox('Remove even though they differ: reqType').checked).toBe(false));
-    expect(checkbox('Select attribute reqType').checked).toBe(false);
+    expect(checkbox('Select custom field reqType').checked).toBe(false);
   });
 
   it('shows the error of a refused repair and leaves the rows as they were', async () => {
     await mount([SCAN, { ...REPAIR, respond: () => jsonResponse({ message: 'Repair operation is restricted' }, 401) }]);
     await runScan();
-    checkbox('Select attribute targetVersion').click();
+    checkbox('Select custom field targetVersion').click();
     await vi.waitFor(() => expect(button('Repair').disabled).toBe(false));
     button('Repair').click();
 
@@ -247,9 +247,9 @@ describe('Attribute duplicates page', () => {
   });
 
   it('reports a repair in which nothing succeeded', async () => {
-    await mount([SCAN, { ...REPAIR, json: [ATTRIBUTE_DUPLICATES_REPAIR_RESULT[1]] }]);
+    await mount([SCAN, { ...REPAIR, json: [CUSTOM_FIELD_DUPLICATES_REPAIR_RESULT[1]] }]);
     await runScan();
-    checkbox('Select attribute reqType').click();
+    checkbox('Select custom field reqType').click();
     await vi.waitFor(() => expect(button('Repair').disabled).toBe(false));
     button('Repair').click();
 

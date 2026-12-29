@@ -10,9 +10,9 @@ with feature routing by `?feature=<id>`, hosting these surfaces:
 - **Purge outdated data** (`?feature=purge-outdated-data`): find attributes which are filled on the scanned
   entities but no longer defined in their custom fields configuration, and clear the selected ones. It scans
   with `OutdatedCustomFieldsRepairer` alone and writes through the same `/repair` endpoint.
-- **Attribute duplicates** (`?feature=attribute-duplicates`): find attributes which a custom fields
+- **Custom field duplicates** (`?feature=custom-field-duplicates`): find custom fields which a
   configuration file declares more than once, and remove the repeats. It checks configuration files rather
-  than entities, so it uses its own endpoints (`/field-definitions/duplicates` and `.../repair`) instead of
+  than entities, so it uses its own endpoints (`/custom-field-duplicates` and `.../repair`) instead of
   the scan and repair jobs.
 - **About** (`?feature=about`): the shared RSP About page.
 - **Repair Authorization** (`?feature=authorization`): configure which global/project roles may repair.

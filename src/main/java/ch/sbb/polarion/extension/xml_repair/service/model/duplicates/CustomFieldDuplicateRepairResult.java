@@ -1,11 +1,11 @@
-package ch.sbb.polarion.extension.xml_repair.service.model.definitions;
+package ch.sbb.polarion.extension.xml_repair.service.model.duplicates;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 @Schema(description = "What the repair did with one custom field declared more than once")
-public record DuplicateFieldRepairResult(
+public record CustomFieldDuplicateRepairResult(
         @Schema(description = "Repository path of the configuration file", requiredMode = Schema.RequiredMode.REQUIRED) @NotNull String location,
         @Schema(description = "The id of the custom field", requiredMode = Schema.RequiredMode.REQUIRED) @NotNull String fieldId,
         @Schema(description = "Whether the field is declared once now", requiredMode = Schema.RequiredMode.REQUIRED) boolean success,

@@ -62,7 +62,7 @@ After Polarion restart, the "XML-Repair" item will appear in the project's left 
 | General checks | Scans WorkItems, Documents, Collections and TestRuns for XML issues and repairs the selected ones. |
 | Structural link | Finds documents whose structure link role differs from the selected one, and changes it. |
 | Purge outdated data | Finds attributes which are filled on the scanned entities but no longer defined in their custom fields configuration, and clears the selected ones. |
-| Attribute duplicates | Finds attributes which a custom fields configuration file declares more than once, shows what the declarations differ in, and removes the repeats. |
+| Custom field duplicates | Finds custom fields which a configuration file declares more than once, shows what the declarations differ in, and removes the repeats. |
 
 Clicking "XML-Repair" itself opens an entry page that links to all of them.
 
@@ -100,10 +100,10 @@ configuration for that entity's type. Removing a custom field definition leaves 
 Purging writes through the same path as a repair, so it obeys the `Repair Authorization` setting below and is
 refused for a scan pinned to a revision or baseline.
 
-### Attribute duplicates
+### Custom field duplicates
 
 A custom fields configuration file (`custom-fields.xml` and its per type variants such as
-`requirement-custom-fields.xml`) may declare the same attribute more than once. Polarion then logs, at startup and
+`requirement-custom-fields.xml`) may declare the same custom field more than once. Polarion then logs, at startup and
 whenever it reads the file again:
 
 ```
@@ -113,20 +113,20 @@ ERROR CustomFieldsConfigurationParser - For 'WorkItem requirement /default/myPro
 1. Open the page in a project and press `Scan`. The project's own configuration files are checked: work items,
    documents, test runs, test records, plans and collections, each with its type specific files. Which files
    these are is taken from Polarion's data model, not from a fixed list.
-2. The results list each attribute declared more than once in one file, the lines of its declarations, and what
-   they differ in, attribute by attribute. The same attribute in the global and in the project file, or in the
+2. The results list each custom field declared more than once in one file, the lines of its declarations, and what
+   they differ in, attribute by attribute. The same custom field in the global and in the project file, or in the
    generic and in a per type file, is not reported: that is how a definition is overridden.
-3. Tick the attributes to clean up and press `Repair`. Each declaration after the first one is removed if it is
+3. Tick the custom fields to clean up and press `Repair`. Each declaration after the first one is removed if it is
    the same as the first. A declaration which differs is kept and reported, unless
-   `Remove even though they differ` is ticked on the row of that attribute, below its differences. While a
-   differing declaration is kept, the last one is kept too, so that the attribute stays defined as it is.
+   `Remove even though they differ` is ticked on the row of that custom field, below its differences. While a
+   differing declaration is kept, the last one is kept too, so that the custom field stays defined as it is.
 
 The page works in a project only. Duplicates in the global configuration or in that of a project group are not
 found, neither there nor in the projects which inherit them: look for the error above in the Polarion log and
 correct such a file by hand. A file which is not encoded in UTF-8 is reported and left untouched.
 
-Polarion applies the last declaration of an attribute. Removing declarations which differ therefore changes how
-the attribute is defined: the first declaration takes over. Compare the differences of the row before ticking
+Polarion applies the last declaration of a custom field. Removing declarations which differ therefore changes how
+the custom field is defined: the first declaration takes over. Compare the differences of the row before ticking
 its option.
 
 The repair removes the lines of the declarations and leaves the rest of the file as it is; each changed file

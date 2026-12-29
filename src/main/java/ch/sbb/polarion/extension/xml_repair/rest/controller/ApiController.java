@@ -3,7 +3,7 @@ package ch.sbb.polarion.extension.xml_repair.rest.controller;
 import ch.sbb.polarion.extension.generic.rest.filter.Secured;
 import ch.sbb.polarion.extension.generic.util.RequestContextUtil;
 import ch.sbb.polarion.extension.xml_repair.service.model.EntityType;
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldsRepairParams;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicatesRepairParams;
 import ch.sbb.polarion.extension.xml_repair.service.model.repair.RepairParams;
 import ch.sbb.polarion.extension.xml_repair.service.model.scan.ScanParams;
 
@@ -47,13 +47,13 @@ public class ApiController extends InternalController {
     }
 
     @Override
-    public Response findDuplicateFieldDefinitions(String projectId) {
-        return polarionService.callPrivileged(() -> super.findDuplicateFieldDefinitions(projectId));
+    public Response findCustomFieldDuplicates(String projectId) {
+        return polarionService.callPrivileged(() -> super.findCustomFieldDuplicates(projectId));
     }
 
     @Override
-    public Response repairDuplicateFieldDefinitions(DuplicateFieldsRepairParams repairParams) {
-        return polarionService.callPrivileged(() -> super.repairDuplicateFieldDefinitions(repairParams));
+    public Response repairCustomFieldDuplicates(CustomFieldDuplicatesRepairParams repairParams) {
+        return polarionService.callPrivileged(() -> super.repairCustomFieldDuplicates(repairParams));
     }
 
     @Override

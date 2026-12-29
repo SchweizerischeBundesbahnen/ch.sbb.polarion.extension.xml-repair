@@ -1,6 +1,6 @@
 import type {
-  DuplicateFieldRepairResult,
-  DuplicateFieldsScanResult,
+  CustomFieldDuplicateRepairResult,
+  CustomFieldDuplicatesScanResult,
   EntityInfo,
   EntityType,
   Repairer,
@@ -559,12 +559,12 @@ export const STRUCTURE_LINK_SCAN_RESULT: ScanResult = {
   ],
 };
 
-// What GET /field-definitions/duplicates returns for a project with two attributes declared twice in one
+// What GET /custom-field-duplicates returns for a project with two attributes declared twice in one
 // file: one repeated as it is, one repeated with another name, type and without "required".
 const REQUIREMENT_FIELDS = '/elibrary/.polarion/tracker/fields/requirement-custom-fields.xml';
 const TARGET_VERSION_XML = '<field id="targetVersion" name="Target Version" type="enum:@plan"/>';
 
-export const ATTRIBUTE_DUPLICATES_SCAN_RESULT: DuplicateFieldsScanResult = {
+export const CUSTOM_FIELD_DUPLICATES_SCAN_RESULT: CustomFieldDuplicatesScanResult = {
   files: ['/elibrary/.polarion/documents/fields/custom-fields.xml', REQUIREMENT_FIELDS],
   duplicates: [
     {
@@ -620,7 +620,7 @@ export const ATTRIBUTE_DUPLICATES_SCAN_RESULT: DuplicateFieldsScanResult = {
 };
 
 /** The repair of both attributes without the option: the differing declaration of `reqType` is kept. */
-export const ATTRIBUTE_DUPLICATES_REPAIR_RESULT: DuplicateFieldRepairResult[] = [
+export const CUSTOM_FIELD_DUPLICATES_REPAIR_RESULT: CustomFieldDuplicateRepairResult[] = [
   { location: REQUIREMENT_FIELDS, fieldId: 'targetVersion', success: true, removed: 1, kept: 0, message: null },
   {
     location: REQUIREMENT_FIELDS,

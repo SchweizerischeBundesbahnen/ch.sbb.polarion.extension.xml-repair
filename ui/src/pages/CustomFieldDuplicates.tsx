@@ -3,23 +3,23 @@ import { PageLayout } from '@sbb-polarion/react-sbb-polarion';
 import { toast } from 'sonner';
 import useRemote from '../services/useRemote';
 import type {
+  CustomFieldDuplicateRepairResult,
+  CustomFieldDuplicatesRepairParams,
+  CustomFieldDuplicatesScanResult,
   DeclarationDifference,
-  DuplicateFieldRepairResult,
-  DuplicateFieldsRepairParams,
-  DuplicateFieldsScanResult,
 } from '../types';
 
 const REMOVE_DIFFERING_LABEL = 'Remove even though they differ';
 
 const REMOVE_DIFFERING_HELP =
-  'By default only a declaration which is the same as the first one is removed, and only if the attribute stays ' +
+  'By default only a declaration which is the same as the first one is removed, and only if the custom field stays ' +
   'defined as it is. With this ticked every ' +
-  'declaration of this attribute after the first one is removed. Polarion applies the last declaration of an ' +
-  'attribute, so this changes how the attribute is defined: the first declaration takes over.';
+  'declaration of this custom field after the first one is removed. Polarion applies the last declaration of a ' +
+  'custom field, so this changes how the custom field is defined: the first declaration takes over.';
 
 const NOT_SET = '(not set)';
 
-/** What identifies a row: an attribute id is unique within one file only. */
+/** What identifies a row: a custom field id is unique within one file only. */
 const keyOf = (duplicate: { location: string; fieldId: string }) => `${duplicate.location}\n${duplicate.fieldId}`;
 
 async function errorMessage(response: Response): Promise<string> {
@@ -47,7 +47,7 @@ function DifferenceList({ differences }: { differences: DeclarationDifference[] 
   );
 }
 
-function RepairOutcome({ result }: { result: DuplicateFieldRepairResult }) {
+function RepairOutcome({ result }: { result: CustomFieldDuplicateRepairResult }) {
   if (result.success) {
     return <div className="definition-outcome fixed-badge">Repaired, {result.removed} removed</div>;
   }
@@ -60,7 +60,7 @@ function RepairOutcome({ result }: { result: DuplicateFieldRepairResult }) {
 }
 
 /**
- * Attribute duplicates: finds the attributes which a custom fields configuration file declares more
+ * Custom field duplicates: finds the custom fields which a custom fields configuration file declares more
  * than once - what Polarion reports at startup as "there are duplicate fields with id ..." - shows what the
  * declarations differ in, and removes the ones after the first.
  *
@@ -68,15 +68,15 @@ function RepairOutcome({ result }: { result: DuplicateFieldRepairResult }) {
  * talks to its own two endpoints rather than to the scan and repair jobs. It works in a project only: the global
  * configuration and that of a project group are shared by the projects below them.
  */
-export default function AttributeDuplicates() {
+export default function CustomFieldDuplicates() {
   const { sendRequest } = useRemote();
   const [projectId] = useState(() => String(new URLSearchParams(window.location.search).get('projectId') || ''));
   const [scanning, setScanning] = useState(false);
   const [repairing, setRepairing] = useState(false);
-  const [result, setResult] = useState<DuplicateFieldsScanResult | null>(null);
+  const [result, setResult] = useState<CustomFieldDuplicatesScanResult | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  // The attributes whose declarations are removed even though they differ. Decided row by row, next to the
-  // differences it is about, and never remembered: it changes how an attribute is defined.
+  // The custom fields whose declarations are removed even though they differ. Decided row by row, next to the
+  // differences it is about, and never remembered: it changes how a custom field is defined.
   const [removeDiffering, setRemoveDiffering] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   // A response is dropped once the page is gone; the repair itself still runs to its end on the server.
@@ -89,7 +89,7 @@ export default function AttributeDuplicates() {
     };
   }, []);
 
-  // A repaired attribute is declared once now, so there is nothing left to select on its row.
+  // A repaired custom field is declared once now, so there is nothing left to select on its row.
   const selectable = (result?.duplicates ?? []).filter((duplicate) => !duplicate.repairResult?.success);
   const allSelected = selectable.length > 0 && selectable.every((duplicate) => selected.has(keyOf(duplicate)));
 
@@ -106,7 +106,7 @@ export default function AttributeDuplicates() {
       next.delete(key);
     } else {
       next.add(key);
-      // Ticking it says the attribute is to be repaired, so its row is selected along.
+      // Ticking it says the custom field is to be repaired, so its row is selected along.
       setSelected(new Set(selected).add(key));
     }
     setRemoveDiffering(next);
@@ -125,13 +125,13 @@ export default function AttributeDuplicates() {
     try {
       const response = await sendRequest({
         method: 'GET',
-        url: `/field-definitions/duplicates?projectId=${encodeURIComponent(projectId)}`,
+        url: `/custom-field-duplicates?projectId=${encodeURIComponent(projectId)}`,
       });
       if (unmountedRef.current) return;
       if (!response.ok) {
         throw new Error(await errorMessage(response));
       }
-      setResult((await response.json()) as DuplicateFieldsScanResult);
+      setResult((await response.json()) as CustomFieldDuplicatesScanResult);
     } catch (e) {
       const msg = (e as Error).message;
       setError(msg);
@@ -157,15 +157,15 @@ export default function AttributeDuplicates() {
     try {
       const response = await sendRequest({
         method: 'POST',
-        url: '/field-definitions/duplicates/repair',
+        url: '/custom-field-duplicates/repair',
         contentType: 'application/json',
-        body: JSON.stringify({ projectId, duplicates } satisfies DuplicateFieldsRepairParams),
+        body: JSON.stringify({ projectId, duplicates } satisfies CustomFieldDuplicatesRepairParams),
       });
       if (unmountedRef.current) return;
       if (!response.ok) {
         throw new Error(await errorMessage(response));
       }
-      const repairResults = (await response.json()) as DuplicateFieldRepairResult[];
+      const repairResults = (await response.json()) as CustomFieldDuplicateRepairResult[];
       const byKey = new Map(repairResults.map((repairResult) => [keyOf(repairResult), repairResult]));
       setResult((prev) =>
         prev
@@ -185,9 +185,9 @@ export default function AttributeDuplicates() {
       if (successCount === 0) {
         toast.error('Repair failed');
       } else if (failCount === 0) {
-        toast.success(`${successCount} attribute(s) repaired successfully`);
+        toast.success(`${successCount} custom field(s) repaired successfully`);
       } else {
-        toast.warning(`${successCount} attribute(s) repaired, ${failCount} not repaired`);
+        toast.warning(`${successCount} custom field(s) repaired, ${failCount} not repaired`);
       }
     } catch (e) {
       const msg = (e as Error).message;
@@ -225,9 +225,15 @@ export default function AttributeDuplicates() {
                   className="btn btn-repair"
                   onClick={handleRepair}
                   disabled={selectedCount === 0 || repairing || scanning}
-                  title={selectedCount === 0 && !repairing ? 'Please select at least one attribute to be repaired' : ''}
+                  title={
+                    selectedCount === 0 && !repairing ? 'Please select at least one custom field to be repaired' : ''
+                  }
                 >
-                  {repairing ? 'Repairing...' : selectedCount > 0 ? `Repair (attributes: ${selectedCount})` : 'Repair'}
+                  {repairing
+                    ? 'Repairing...'
+                    : selectedCount > 0
+                      ? `Repair (custom fields: ${selectedCount})`
+                      : 'Repair'}
                 </button>
               )}
             </div>
@@ -249,8 +255,8 @@ export default function AttributeDuplicates() {
             {result && (
               <div className="results-section">
                 <p className="definitions-summary">
-                  {result.files.length} configuration file(s) checked, {result.duplicates.length} attribute(s) declared
-                  more than once.
+                  {result.files.length} configuration file(s) checked, {result.duplicates.length} custom field(s)
+                  declared more than once.
                 </p>
                 {result.warnings.length > 0 && (
                   <div className="warnings">
@@ -270,14 +276,14 @@ export default function AttributeDuplicates() {
                         <th className="col-checkbox">
                           <input
                             type="checkbox"
-                            aria-label="Select all attributes"
+                            aria-label="Select all custom fields"
                             checked={allSelected}
                             disabled={selectable.length === 0}
                             onChange={toggleAll}
                           />
                         </th>
                         <th>Configuration file</th>
-                        <th>Attribute</th>
+                        <th>Custom field</th>
                         <th>Declarations</th>
                         <th>Differences</th>
                       </tr>
@@ -292,7 +298,7 @@ export default function AttributeDuplicates() {
                             <td className="col-checkbox">
                               <input
                                 type="checkbox"
-                                aria-label={`Select attribute ${duplicate.fieldId}`}
+                                aria-label={`Select custom field ${duplicate.fieldId}`}
                                 checked={selected.has(key)}
                                 disabled={repaired}
                                 onChange={() => toggle(key)}

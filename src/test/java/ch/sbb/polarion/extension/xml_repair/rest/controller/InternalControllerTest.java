@@ -2,13 +2,13 @@ package ch.sbb.polarion.extension.xml_repair.rest.controller;
 
 import ch.sbb.polarion.extension.generic.jobs.JobState;
 import ch.sbb.polarion.extension.generic.test_extensions.PlatformContextMockExtension;
-import ch.sbb.polarion.extension.xml_repair.service.FieldDefinitionsService;
+import ch.sbb.polarion.extension.xml_repair.service.CustomFieldDuplicatesService;
 import ch.sbb.polarion.extension.xml_repair.service.RepairJobsService;
 import ch.sbb.polarion.extension.xml_repair.service.ScanJobsService;
 import ch.sbb.polarion.extension.xml_repair.service.XmlRepairPolarionService;
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldRepairResult;
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldsRepairParams;
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldsScanResult;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicateRepairResult;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicatesRepairParams;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicatesScanResult;
 import ch.sbb.polarion.extension.xml_repair.service.model.repair.RepairParams;
 import ch.sbb.polarion.extension.xml_repair.service.model.repair.RepairResult;
 import ch.sbb.polarion.extension.xml_repair.service.model.scan.ScanParams;
@@ -62,7 +62,7 @@ class InternalControllerTest {
     private RepairJobsService repairJobsService;
 
     @Mock
-    private FieldDefinitionsService fieldDefinitionsService;
+    private CustomFieldDuplicatesService customFieldDuplicatesService;
 
     @Mock
     private UriInfo uriInfo;
@@ -71,19 +71,19 @@ class InternalControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new InternalController(polarionService, scanJobsService, repairJobsService, fieldDefinitionsService, uriInfo);
+        controller = new InternalController(polarionService, scanJobsService, repairJobsService, customFieldDuplicatesService, uriInfo);
     }
 
     @Test
-    void testFindDuplicateFieldDefinitionsRunsInReadOnlyTransaction() {
-        DuplicateFieldsScanResult scanResult = new DuplicateFieldsScanResult(List.of(), List.of(), List.of());
-        when(fieldDefinitionsService.scan("elibrary")).thenReturn(scanResult);
+    void testFindCustomFieldDuplicatesRunsInReadOnlyTransaction() {
+        CustomFieldDuplicatesScanResult scanResult = new CustomFieldDuplicatesScanResult(List.of(), List.of(), List.of());
+        when(customFieldDuplicatesService.scan("elibrary")).thenReturn(scanResult);
 
         try (MockedStatic<TransactionalExecutor> executor = mockStatic(TransactionalExecutor.class)) {
             executor.when(() -> TransactionalExecutor.executeInReadOnlyTransaction(any()))
                     .thenAnswer(invocation -> invocation.<RunnableInReadOnlyTransaction<?>>getArgument(0).run(mock(ReadOnlyTransaction.class)));
 
-            try (Response response = controller.findDuplicateFieldDefinitions("elibrary")) {
+            try (Response response = controller.findCustomFieldDuplicates("elibrary")) {
                 assertEquals(Response.Status.OK.getStatusCode(), response.getStatus());
                 assertSame(scanResult, response.getEntity());
             }
@@ -91,16 +91,16 @@ class InternalControllerTest {
     }
 
     @Test
-    void testRepairDuplicateFieldDefinitionsRunsInWriteTransaction() {
-        DuplicateFieldsRepairParams params = new DuplicateFieldsRepairParams("elibrary", List.of(), true);
-        List<DuplicateFieldRepairResult> results = List.of(new DuplicateFieldRepairResult("/file", "field", true, 1, 0, null));
-        when(fieldDefinitionsService.repair(params)).thenReturn(results);
+    void testRepairCustomFieldDuplicatesRunsInWriteTransaction() {
+        CustomFieldDuplicatesRepairParams params = new CustomFieldDuplicatesRepairParams("elibrary", List.of(), true);
+        List<CustomFieldDuplicateRepairResult> results = List.of(new CustomFieldDuplicateRepairResult("/file", "field", true, 1, 0, null));
+        when(customFieldDuplicatesService.repair(params)).thenReturn(results);
 
         try (MockedStatic<TransactionalExecutor> executor = mockStatic(TransactionalExecutor.class)) {
             executor.when(() -> TransactionalExecutor.executeInWriteTransaction(any()))
                     .thenAnswer(invocation -> invocation.<RunnableInWriteTransaction<?>>getArgument(0).run(mock(WriteTransaction.class)));
 
-            try (Response response = controller.repairDuplicateFieldDefinitions(params)) {
+            try (Response response = controller.repairCustomFieldDuplicates(params)) {
                 assertEquals(Response.Status.OK.getStatusCode(), response.getStatus());
                 assertSame(results, response.getEntity());
             }
@@ -108,7 +108,7 @@ class InternalControllerTest {
     }
 
     @Test
-    void testDefaultFieldDefinitionsServiceIsBuiltOnThePolarionService() {
+    void testDefaultCustomFieldDuplicatesServiceIsBuiltOnThePolarionService() {
         InternalController defaultController = new InternalController(polarionService, scanJobsService, repairJobsService, uriInfo);
         when(polarionService.userAuthorizedForRepair("elibrary")).thenReturn(false);
 
@@ -116,8 +116,8 @@ class InternalControllerTest {
             executor.when(() -> TransactionalExecutor.executeInWriteTransaction(any()))
                     .thenAnswer(invocation -> invocation.<RunnableInWriteTransaction<?>>getArgument(0).run(mock(WriteTransaction.class)));
 
-            DuplicateFieldsRepairParams params = new DuplicateFieldsRepairParams("elibrary", List.of(), false);
-            assertThrows(ch.sbb.polarion.extension.generic.rest.exception.UnauthorizedException.class, () -> defaultController.repairDuplicateFieldDefinitions(params));
+            CustomFieldDuplicatesRepairParams params = new CustomFieldDuplicatesRepairParams("elibrary", List.of(), false);
+            assertThrows(ch.sbb.polarion.extension.generic.rest.exception.UnauthorizedException.class, () -> defaultController.repairCustomFieldDuplicates(params));
         }
     }
 

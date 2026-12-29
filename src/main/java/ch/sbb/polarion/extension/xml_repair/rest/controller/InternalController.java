@@ -5,7 +5,7 @@ import ch.sbb.polarion.extension.generic.jobs.JobState;
 import ch.sbb.polarion.extension.generic.rest.JobResponses;
 import ch.sbb.polarion.extension.generic.rest.model.jobs.JobDetails;
 import ch.sbb.polarion.extension.generic.rest.model.jobs.JobStatus;
-import ch.sbb.polarion.extension.xml_repair.service.FieldDefinitionsService;
+import ch.sbb.polarion.extension.xml_repair.service.CustomFieldDuplicatesService;
 import ch.sbb.polarion.extension.xml_repair.service.RepairJobsService;
 import ch.sbb.polarion.extension.xml_repair.service.ScanJobsService;
 import ch.sbb.polarion.extension.xml_repair.service.XmlRepairPolarionService;
@@ -13,9 +13,9 @@ import ch.sbb.polarion.extension.xml_repair.service.model.BaselineInfo;
 import ch.sbb.polarion.extension.xml_repair.service.model.EntityInfo;
 import ch.sbb.polarion.extension.xml_repair.service.model.EntityType;
 import ch.sbb.polarion.extension.xml_repair.service.model.TypeInfo;
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldRepairResult;
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldsRepairParams;
-import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldsScanResult;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicateRepairResult;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicatesRepairParams;
+import ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicatesScanResult;
 import ch.sbb.polarion.extension.xml_repair.service.model.repair.RepairParams;
 import ch.sbb.polarion.extension.xml_repair.service.model.repair.RepairResult;
 import ch.sbb.polarion.extension.xml_repair.service.model.repair.RepairerMeta;
@@ -68,7 +68,7 @@ public class InternalController {
     protected final XmlRepairPolarionService polarionService;
     private final ScanJobsService scanJobsService;
     private final RepairJobsService repairJobsService;
-    private final FieldDefinitionsService fieldDefinitionsService;
+    private final CustomFieldDuplicatesService customFieldDuplicatesService;
 
     @Context
     private UriInfo uriInfo;
@@ -78,23 +78,23 @@ public class InternalController {
         ISecurityService securityService = PlatformContext.getPlatform().lookupService(ISecurityService.class);
         this.scanJobsService = new ScanJobsService(polarionService, securityService);
         this.repairJobsService = new RepairJobsService(polarionService, securityService);
-        this.fieldDefinitionsService = new FieldDefinitionsService(polarionService);
+        this.customFieldDuplicatesService = new CustomFieldDuplicatesService(polarionService);
     }
 
     @VisibleForTesting
     InternalController(@NotNull XmlRepairPolarionService polarionService, @NotNull ScanJobsService scanJobsService,
                        @NotNull RepairJobsService repairJobsService, @NotNull UriInfo uriInfo) {
-        this(polarionService, scanJobsService, repairJobsService, new FieldDefinitionsService(polarionService), uriInfo);
+        this(polarionService, scanJobsService, repairJobsService, new CustomFieldDuplicatesService(polarionService), uriInfo);
     }
 
     @VisibleForTesting
     InternalController(@NotNull XmlRepairPolarionService polarionService, @NotNull ScanJobsService scanJobsService,
-                       @NotNull RepairJobsService repairJobsService, @NotNull FieldDefinitionsService fieldDefinitionsService,
+                       @NotNull RepairJobsService repairJobsService, @NotNull CustomFieldDuplicatesService customFieldDuplicatesService,
                        @NotNull UriInfo uriInfo) {
         this.polarionService = polarionService;
         this.scanJobsService = scanJobsService;
         this.repairJobsService = repairJobsService;
-        this.fieldDefinitionsService = fieldDefinitionsService;
+        this.customFieldDuplicatesService = customFieldDuplicatesService;
         this.uriInfo = uriInfo;
     }
 
@@ -198,47 +198,47 @@ public class InternalController {
     }
 
     @GET
-    @Path("/field-definitions/duplicates")
+    @Path("/custom-field-duplicates")
     @Produces(MediaType.APPLICATION_JSON)
     @Operation(summary = "Check the custom fields configuration files of a project for fields which one file declares more than once",
             responses = {
                     @ApiResponse(responseCode = "200",
                             description = "The checked files and the fields declared more than once, with what their declarations differ in",
-                            content = @Content(schema = @Schema(implementation = DuplicateFieldsScanResult.class))
+                            content = @Content(schema = @Schema(implementation = CustomFieldDuplicatesScanResult.class))
                     ),
                     @ApiResponse(responseCode = "400",
                             description = "No project is given"
                     )
             })
-    public Response findDuplicateFieldDefinitions(@Parameter(description = "Project ID", required = true) @QueryParam("projectId") String projectId) {
+    public Response findCustomFieldDuplicates(@Parameter(description = "Project ID", required = true) @QueryParam("projectId") String projectId) {
         return Response.ok().entity(TransactionalExecutor.executeInReadOnlyTransaction(
-                transaction -> fieldDefinitionsService.scan(projectId))).build();
+                transaction -> customFieldDuplicatesService.scan(projectId))).build();
     }
 
     @POST
-    @Path("/field-definitions/duplicates/repair")
+    @Path("/custom-field-duplicates/repair")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @Operation(summary = "Remove the subsequent declarations of custom fields declared more than once. "
             + "A declaration which differs from the first one is kept unless asked otherwise",
             requestBody = @RequestBody(description = "The fields to repair",
                     required = true,
-                    content = @Content(schema = @Schema(implementation = DuplicateFieldsRepairParams.class),
+                    content = @Content(schema = @Schema(implementation = CustomFieldDuplicatesRepairParams.class),
                             mediaType = MediaType.APPLICATION_JSON
                     )
             ),
             responses = {
                     @ApiResponse(responseCode = "200",
                             description = "Repair results, one per field",
-                            content = @Content(array = @ArraySchema(schema = @Schema(implementation = DuplicateFieldRepairResult.class)))
+                            content = @Content(array = @ArraySchema(schema = @Schema(implementation = CustomFieldDuplicateRepairResult.class)))
                     ),
                     @ApiResponse(responseCode = "400",
                             description = "No project is given, or a field to repair has no location or no field id"
                     )
             })
-    public Response repairDuplicateFieldDefinitions(DuplicateFieldsRepairParams repairParams) {
+    public Response repairCustomFieldDuplicates(CustomFieldDuplicatesRepairParams repairParams) {
         return Response.ok().entity(TransactionalExecutor.executeInWriteTransaction(
-                transaction -> fieldDefinitionsService.repair(repairParams))).build();
+                transaction -> customFieldDuplicatesService.repair(repairParams))).build();
     }
 
     @POST

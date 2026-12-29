@@ -9,7 +9,7 @@
 /**
  * Each id is both a `?feature=` value of this bundle and a node id on the Java side
  * (`XmlRepairNavigationExtender.HOME_FEATURE`, `.GENERAL_CHECKS`, `.STRUCTURAL_LINK`,
- * `.PURGE_OUTDATED_DATA` and `.ATTRIBUTE_DUPLICATES`). A node's
+ * `.PURGE_OUTDATED_DATA` and `.CUSTOM_FIELD_DUPLICATES`). A node's
  * `getPageUrl()` puts its own id into the URL it opens, and the Home page appends one to the portal's topic path
  * to select that node in the navigation tree. The two sides therefore have to agree: `test/navigation.test.ts`
  * and `XmlRepairNavigationExtenderTest` pin the same literals from either end, so renaming one alone fails.
@@ -18,7 +18,7 @@ export const HOME = 'home';
 export const GENERAL_CHECKS = 'general-checks';
 export const STRUCTURAL_LINK = 'structural-link';
 export const PURGE_OUTDATED_DATA = 'purge-outdated-data';
-export const ATTRIBUTE_DUPLICATES = 'attribute-duplicates';
+export const CUSTOM_FIELD_DUPLICATES = 'custom-field-duplicates';
 
 /**
  * The breadcrumb title of every page that does not name its own, and the parent label that the two pages below

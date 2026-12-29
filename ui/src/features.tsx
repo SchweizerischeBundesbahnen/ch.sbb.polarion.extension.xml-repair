@@ -1,7 +1,7 @@
 import { type ComponentType, useMemo } from 'react';
 import { AuthorizationSettings, createAuthorizationService } from '@sbb-polarion/react-sbb-polarion';
 import {
-  ATTRIBUTE_DUPLICATES,
+  CUSTOM_FIELD_DUPLICATES,
   EXTENSION_LABEL,
   GENERAL_CHECKS,
   HOME,
@@ -9,7 +9,7 @@ import {
   STRUCTURAL_LINK,
 } from './navigation';
 import About from './pages/About';
-import AttributeDuplicates from './pages/AttributeDuplicates';
+import CustomFieldDuplicates from './pages/CustomFieldDuplicates';
 import Home from './pages/Home';
 import Purge from './pages/Purge';
 import Repair from './pages/Repair';
@@ -56,7 +56,7 @@ const LEGACY_FEATURE_IDS: Record<string, string> = { repair: GENERAL_CHECKS };
  * A single navigable page of the app. The `id` is what appears in the URL as `?feature=<id>` and is
  * what `hivemodule.xml` / the navigation extender point at. Keep the ids stable and aligned with the
  * extender ids: `home`, `general-checks`, `structural-link`, `purge-outdated-data` and
- * `attribute-duplicates` (XmlRepairNavigationExtender and its root nodes), `about` and `authorization` (hivemodule.xml).
+ * `custom-field-duplicates` (XmlRepairNavigationExtender and its root nodes), `about` and `authorization` (hivemodule.xml).
  * A URL that matches none of these falls back to the dev Landing (see App.tsx / findFeature).
  *
  * The three optional breadcrumb fields override what the app header shows. Only the pages that hang below the
@@ -107,13 +107,13 @@ export const FEATURES: Feature[] = [
     breadcrumbIcon: '/polarion/xml-repair-app/ui/images/menu/16x16/purge.svg',
   },
   {
-    id: ATTRIBUTE_DUPLICATES,
-    label: 'Attribute duplicates',
-    description: 'Find attributes which a custom fields configuration declares more than once, and remove the repeats.',
-    component: AttributeDuplicates,
-    breadcrumbTitle: 'Attribute duplicates',
+    id: CUSTOM_FIELD_DUPLICATES,
+    label: 'Custom field duplicates',
+    description: 'Find custom fields which a configuration declares more than once, and remove the repeats.',
+    component: CustomFieldDuplicates,
+    breadcrumbTitle: 'Custom field duplicates',
     breadcrumbParent: EXTENSION_LABEL,
-    breadcrumbIcon: '/polarion/xml-repair-app/ui/images/menu/16x16/attribute_duplicates.svg',
+    breadcrumbIcon: '/polarion/xml-repair-app/ui/images/menu/16x16/custom_field_duplicates.svg',
   },
   {
     id: 'about',
