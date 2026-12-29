@@ -233,6 +233,79 @@
         ]
       }
     },
+    "/api/field-definitions/duplicates": {
+      "get": {
+        "operationId": "findDuplicateFieldDefinitions",
+        "parameters": [
+          {
+            "description": "Project ID",
+            "in": "query",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateFieldsScanResult"
+                }
+              }
+            },
+            "description": "The checked files and the fields declared more than once, with what their declarations differ in"
+          },
+          "400": {
+            "description": "No project is given"
+          }
+        },
+        "summary": "Check the custom fields configuration files of a project for fields which one file declares more than once",
+        "tags": [
+          "XML Repair"
+        ]
+      }
+    },
+    "/api/field-definitions/duplicates/repair": {
+      "post": {
+        "operationId": "repairDuplicateFieldDefinitions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateFieldsRepairParams"
+              }
+            }
+          },
+          "description": "The fields to repair",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DuplicateFieldRepairResult"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Repair results, one per field"
+          },
+          "400": {
+            "description": "No project is given, or a field to repair has no location or no field id"
+          }
+        },
+        "summary": "Remove the subsequent declarations of custom fields declared more than once. A declaration which differs from the first one is kept unless asked otherwise",
+        "tags": [
+          "XML Repair"
+        ]
+      }
+    },
     "/api/link-roles": {
       "get": {
         "operationId": "listLinkRoles",
@@ -1180,6 +1253,188 @@
         },
         "type": "object"
       },
+      "DeclarationDifference": {
+        "description": "One property in which the declarations of a custom field differ",
+        "properties": {
+          "attribute": {
+            "description": "The attribute which differs, or '(nested content)' for the elements nested in the declaration",
+            "type": "string"
+          },
+          "values": {
+            "description": "The value in each declaration, in the order of the declarations. Null where a declaration does not set it",
+            "items": {
+              "description": "The value in each declaration, in the order of the declarations. Null where a declaration does not set it",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "attribute",
+          "values"
+        ],
+        "type": "object"
+      },
+      "DuplicateFieldDefinition": {
+        "description": "A custom field which one custom fields configuration file declares more than once",
+        "properties": {
+          "declarations": {
+            "description": "All declarations of the field, in the order of the file",
+            "items": {
+              "$ref": "#/components/schemas/FieldDeclaration"
+            },
+            "type": "array"
+          },
+          "differences": {
+            "description": "What the declarations differ in. Empty if they are the same",
+            "items": {
+              "$ref": "#/components/schemas/DeclarationDifference"
+            },
+            "type": "array"
+          },
+          "fieldId": {
+            "description": "The id of the custom field",
+            "type": "string"
+          },
+          "identical": {
+            "description": "Whether all declarations are the same",
+            "type": "boolean"
+          },
+          "location": {
+            "description": "Repository path of the configuration file",
+            "type": "string"
+          }
+        },
+        "required": [
+          "declarations",
+          "differences",
+          "fieldId",
+          "identical",
+          "location"
+        ],
+        "type": "object"
+      },
+      "DuplicateFieldRef": {
+        "description": "Addresses a custom field declared more than once: the configuration file and the field id",
+        "properties": {
+          "fieldId": {
+            "description": "The id of the custom field",
+            "type": "string"
+          },
+          "location": {
+            "description": "Repository path of the configuration file, as the scan returned it",
+            "type": "string"
+          },
+          "removeDiffering": {
+            "description": "Whether to remove the subsequent declarations of this field even when they differ from the first one. Not set: as 'removeDiffering' of the request says",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fieldId",
+          "location"
+        ],
+        "type": "object"
+      },
+      "DuplicateFieldRepairResult": {
+        "description": "What the repair did with one custom field declared more than once",
+        "properties": {
+          "fieldId": {
+            "description": "The id of the custom field",
+            "type": "string"
+          },
+          "kept": {
+            "description": "How many subsequent declarations were kept: those which differ from the first one, and the last one if removing it would let a differing one take over",
+            "format": "int32",
+            "type": "integer"
+          },
+          "location": {
+            "description": "Repository path of the configuration file",
+            "type": "string"
+          },
+          "message": {
+            "description": "Why the field is still declared more than once, or why nothing was done",
+            "nullable": true,
+            "type": "string"
+          },
+          "removed": {
+            "description": "How many declarations were removed",
+            "format": "int32",
+            "type": "integer"
+          },
+          "success": {
+            "description": "Whether the field is declared once now",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fieldId",
+          "kept",
+          "location",
+          "removed",
+          "success"
+        ],
+        "type": "object"
+      },
+      "DuplicateFieldsRepairParams": {
+        "properties": {
+          "duplicates": {
+            "description": "The duplicated custom fields to repair",
+            "items": {
+              "$ref": "#/components/schemas/DuplicateFieldRef"
+            },
+            "type": "array"
+          },
+          "projectId": {
+            "description": "Project ID",
+            "type": "string"
+          },
+          "removeDiffering": {
+            "default": false,
+            "description": "Whether to remove the subsequent declarations even when they differ from the first one. Applies to the duplicates which do not say it themselves",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "duplicates",
+          "projectId"
+        ],
+        "type": "object"
+      },
+      "DuplicateFieldsScanResult": {
+        "description": "Result of checking the custom fields configuration files of a project for fields declared more than once",
+        "properties": {
+          "duplicates": {
+            "description": "The custom fields declared more than once in one file",
+            "items": {
+              "$ref": "#/components/schemas/DuplicateFieldDefinition"
+            },
+            "type": "array"
+          },
+          "files": {
+            "description": "Repository paths of the configuration files which were checked",
+            "items": {
+              "description": "Repository paths of the configuration files which were checked",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "description": "The files which could not be checked, with the reason",
+            "items": {
+              "description": "The files which could not be checked, with the reason",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "duplicates",
+          "files",
+          "warnings"
+        ],
+        "type": "object"
+      },
       "EntityInfo": {
         "description": "Selectable entity of a project: a document or a collection",
         "properties": {
@@ -1226,6 +1481,45 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "FieldDeclaration": {
+        "description": "One declaration of a custom field in a custom fields configuration file",
+        "properties": {
+          "attributes": {
+            "additionalProperties": {
+              "description": "The attributes of the declaration, by name",
+              "type": "string"
+            },
+            "description": "The attributes of the declaration, by name",
+            "type": "object"
+          },
+          "line": {
+            "description": "Line of the file the declaration starts at, starting at 1",
+            "format": "int32",
+            "type": "integer"
+          },
+          "position": {
+            "description": "Position of the declaration among the field declarations of the file, starting at 1",
+            "format": "int32",
+            "type": "integer"
+          },
+          "sameAsFirst": {
+            "description": "Whether the declaration is the same as the first one of this field",
+            "type": "boolean"
+          },
+          "xml": {
+            "description": "The declaration as it is written in the file",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "line",
+          "position",
+          "sameAsFirst",
+          "xml"
+        ],
         "type": "object"
       },
       "Issue": {

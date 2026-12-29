@@ -865,3 +865,62 @@
   color: #666;
   font-size: 12px;
 }
+
+/* ---- Attribute duplicates page ---- */
+.definitions-scope-label {
+  min-width: 90px;
+  font-weight: 500;
+}
+
+/* The choice to remove the declarations of this row although they differ, below the differences it is about. */
+.definition-remove-differing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  cursor: pointer;
+}
+
+/* The label wraps in a narrow column; the checkbox keeps its size then. */
+.definition-remove-differing input {
+  flex: none;
+  margin: 0;
+}
+
+.definitions-summary {
+  margin: 0 0 12px;
+}
+
+.definitions-table .definition-location {
+  word-break: break-all;
+}
+
+.definition-differences {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.definition-difference-attribute {
+  font-weight: 600;
+}
+
+.definition-difference-value {
+  font-family: monospace;
+  word-break: break-word;
+}
+
+.definition-difference-unset,
+.definition-difference-separator,
+.definition-identical {
+  color: #777;
+}
+
+/* What the repair did with the attribute of this row, below its differences. */
+.definition-outcome {
+  margin-top: 4px;
+}
+
+.definition-outcome-failed {
+  font-weight: 600;
+}

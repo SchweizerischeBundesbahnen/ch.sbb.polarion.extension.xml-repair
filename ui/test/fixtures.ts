@@ -1,4 +1,11 @@
-import type { EntityInfo, EntityType, Repairer, ScanResult } from '../src/types';
+import type {
+  DuplicateFieldRepairResult,
+  DuplicateFieldsScanResult,
+  EntityInfo,
+  EntityType,
+  Repairer,
+  ScanResult,
+} from '../src/types';
 
 // ---------------------------------------------------------------------------------------------------
 // Repairer fixtures = a verbatim mirror of the Java side, NOT invented data.
@@ -551,3 +558,76 @@ export const STRUCTURE_LINK_SCAN_RESULT: ScanResult = {
     },
   ],
 };
+
+// What GET /field-definitions/duplicates returns for a project with two attributes declared twice in one
+// file: one repeated as it is, one repeated with another name, type and without "required".
+const REQUIREMENT_FIELDS = '/elibrary/.polarion/tracker/fields/requirement-custom-fields.xml';
+const TARGET_VERSION_XML = '<field id="targetVersion" name="Target Version" type="enum:@plan"/>';
+
+export const ATTRIBUTE_DUPLICATES_SCAN_RESULT: DuplicateFieldsScanResult = {
+  files: ['/elibrary/.polarion/documents/fields/custom-fields.xml', REQUIREMENT_FIELDS],
+  duplicates: [
+    {
+      location: REQUIREMENT_FIELDS,
+      fieldId: 'targetVersion',
+      identical: true,
+      declarations: [
+        {
+          position: 1,
+          line: 3,
+          attributes: { id: 'targetVersion', name: 'Target Version', type: 'enum:@plan' },
+          xml: TARGET_VERSION_XML,
+          sameAsFirst: true,
+        },
+        {
+          position: 3,
+          line: 5,
+          attributes: { id: 'targetVersion', name: 'Target Version', type: 'enum:@plan' },
+          xml: TARGET_VERSION_XML,
+          sameAsFirst: true,
+        },
+      ],
+      differences: [],
+    },
+    {
+      location: REQUIREMENT_FIELDS,
+      fieldId: 'reqType',
+      identical: false,
+      declarations: [
+        {
+          position: 2,
+          line: 4,
+          attributes: { id: 'reqType', name: 'Requirement Type', required: 'true', type: 'enum:reqtype' },
+          xml: '<field id="reqType" name="Requirement Type" required="true" type="enum:reqtype"/>',
+          sameAsFirst: true,
+        },
+        {
+          position: 4,
+          line: 6,
+          attributes: { id: 'reqType', name: 'Req Type', type: 'string' },
+          xml: '<field id="reqType" name="Req Type" type="string"/>',
+          sameAsFirst: false,
+        },
+      ],
+      differences: [
+        { attribute: 'name', values: ['Requirement Type', 'Req Type'] },
+        { attribute: 'required', values: ['true', null] },
+        { attribute: 'type', values: ['enum:reqtype', 'string'] },
+      ],
+    },
+  ],
+  warnings: [],
+};
+
+/** The repair of both attributes without the option: the differing declaration of `reqType` is kept. */
+export const ATTRIBUTE_DUPLICATES_REPAIR_RESULT: DuplicateFieldRepairResult[] = [
+  { location: REQUIREMENT_FIELDS, fieldId: 'targetVersion', success: true, removed: 1, kept: 0, message: null },
+  {
+    location: REQUIREMENT_FIELDS,
+    fieldId: 'reqType',
+    success: false,
+    removed: 0,
+    kept: 1,
+    message: '1 subsequent declaration differs from the first one and was kept.',
+  },
+];

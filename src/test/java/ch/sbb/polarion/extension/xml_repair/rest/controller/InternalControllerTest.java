@@ -2,13 +2,22 @@ package ch.sbb.polarion.extension.xml_repair.rest.controller;
 
 import ch.sbb.polarion.extension.generic.jobs.JobState;
 import ch.sbb.polarion.extension.generic.test_extensions.PlatformContextMockExtension;
+import ch.sbb.polarion.extension.xml_repair.service.FieldDefinitionsService;
 import ch.sbb.polarion.extension.xml_repair.service.RepairJobsService;
 import ch.sbb.polarion.extension.xml_repair.service.ScanJobsService;
 import ch.sbb.polarion.extension.xml_repair.service.XmlRepairPolarionService;
+import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldRepairResult;
+import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldsRepairParams;
+import ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldsScanResult;
 import ch.sbb.polarion.extension.xml_repair.service.model.repair.RepairParams;
 import ch.sbb.polarion.extension.xml_repair.service.model.repair.RepairResult;
 import ch.sbb.polarion.extension.xml_repair.service.model.scan.ScanParams;
 import ch.sbb.polarion.extension.xml_repair.service.model.scan.ScanResult;
+import com.polarion.alm.shared.api.transaction.ReadOnlyTransaction;
+import com.polarion.alm.shared.api.transaction.RunnableInReadOnlyTransaction;
+import com.polarion.alm.shared.api.transaction.RunnableInWriteTransaction;
+import com.polarion.alm.shared.api.transaction.TransactionalExecutor;
+import com.polarion.alm.shared.api.transaction.WriteTransaction;
 import jakarta.ws.rs.InternalServerErrorException;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
@@ -16,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.net.URI;
@@ -29,6 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -51,13 +62,63 @@ class InternalControllerTest {
     private RepairJobsService repairJobsService;
 
     @Mock
+    private FieldDefinitionsService fieldDefinitionsService;
+
+    @Mock
     private UriInfo uriInfo;
 
     private InternalController controller;
 
     @BeforeEach
     void setUp() {
-        controller = new InternalController(polarionService, scanJobsService, repairJobsService, uriInfo);
+        controller = new InternalController(polarionService, scanJobsService, repairJobsService, fieldDefinitionsService, uriInfo);
+    }
+
+    @Test
+    void testFindDuplicateFieldDefinitionsRunsInReadOnlyTransaction() {
+        DuplicateFieldsScanResult scanResult = new DuplicateFieldsScanResult(List.of(), List.of(), List.of());
+        when(fieldDefinitionsService.scan("elibrary")).thenReturn(scanResult);
+
+        try (MockedStatic<TransactionalExecutor> executor = mockStatic(TransactionalExecutor.class)) {
+            executor.when(() -> TransactionalExecutor.executeInReadOnlyTransaction(any()))
+                    .thenAnswer(invocation -> invocation.<RunnableInReadOnlyTransaction<?>>getArgument(0).run(mock(ReadOnlyTransaction.class)));
+
+            try (Response response = controller.findDuplicateFieldDefinitions("elibrary")) {
+                assertEquals(Response.Status.OK.getStatusCode(), response.getStatus());
+                assertSame(scanResult, response.getEntity());
+            }
+        }
+    }
+
+    @Test
+    void testRepairDuplicateFieldDefinitionsRunsInWriteTransaction() {
+        DuplicateFieldsRepairParams params = new DuplicateFieldsRepairParams("elibrary", List.of(), true);
+        List<DuplicateFieldRepairResult> results = List.of(new DuplicateFieldRepairResult("/file", "field", true, 1, 0, null));
+        when(fieldDefinitionsService.repair(params)).thenReturn(results);
+
+        try (MockedStatic<TransactionalExecutor> executor = mockStatic(TransactionalExecutor.class)) {
+            executor.when(() -> TransactionalExecutor.executeInWriteTransaction(any()))
+                    .thenAnswer(invocation -> invocation.<RunnableInWriteTransaction<?>>getArgument(0).run(mock(WriteTransaction.class)));
+
+            try (Response response = controller.repairDuplicateFieldDefinitions(params)) {
+                assertEquals(Response.Status.OK.getStatusCode(), response.getStatus());
+                assertSame(results, response.getEntity());
+            }
+        }
+    }
+
+    @Test
+    void testDefaultFieldDefinitionsServiceIsBuiltOnThePolarionService() {
+        InternalController defaultController = new InternalController(polarionService, scanJobsService, repairJobsService, uriInfo);
+        when(polarionService.userAuthorizedForRepair("elibrary")).thenReturn(false);
+
+        try (MockedStatic<TransactionalExecutor> executor = mockStatic(TransactionalExecutor.class)) {
+            executor.when(() -> TransactionalExecutor.executeInWriteTransaction(any()))
+                    .thenAnswer(invocation -> invocation.<RunnableInWriteTransaction<?>>getArgument(0).run(mock(WriteTransaction.class)));
+
+            DuplicateFieldsRepairParams params = new DuplicateFieldsRepairParams("elibrary", List.of(), false);
+            assertThrows(ch.sbb.polarion.extension.generic.rest.exception.UnauthorizedException.class, () -> defaultController.repairDuplicateFieldDefinitions(params));
+        }
     }
 
     @Test

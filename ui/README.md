@@ -2,7 +2,7 @@
 
 This submodule contains the React frontend for the XML Repair Polarion extension, built on the shared
 `@sbb-polarion/react-sbb-polarion` (RSP) component library. It is a single Vite bundle
-with feature routing by `?feature=<id>`, hosting five surfaces:
+with feature routing by `?feature=<id>`, hosting these surfaces:
 
 - **Home** (`?feature=home`): the entry page of the navigation node, linking to the two pages below it.
 - **General checks** (`?feature=general-checks`): scan and repair XML issues in Polarion entities
@@ -10,6 +10,10 @@ with feature routing by `?feature=<id>`, hosting five surfaces:
 - **Purge outdated data** (`?feature=purge-outdated-data`): find attributes which are filled on the scanned
   entities but no longer defined in their custom fields configuration, and clear the selected ones. It scans
   with `OutdatedCustomFieldsRepairer` alone and writes through the same `/repair` endpoint.
+- **Attribute duplicates** (`?feature=attribute-duplicates`): find attributes which a custom fields
+  configuration file declares more than once, and remove the repeats. It checks configuration files rather
+  than entities, so it uses its own endpoints (`/field-definitions/duplicates` and `.../repair`) instead of
+  the scan and repair jobs.
 - **About** (`?feature=about`): the shared RSP About page.
 - **Repair Authorization** (`?feature=authorization`): configure which global/project roles may repair.
   The shared RSP `AuthorizationSettings` page over this extension's `authorization` setting.

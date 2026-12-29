@@ -113,6 +113,7 @@ describe('feature router', () => {
     const links = Array.from(document.querySelectorAll('.feature-list a')).map((a) => a.textContent);
     expect(links).toContain('General checks');
     expect(links).toContain('Purge outdated data');
+    expect(links).toContain('Attribute duplicates');
     expect(links).toContain('About');
     expect(links).toContain('Repair Authorization');
   });

@@ -138,3 +138,56 @@ export interface EntityInfo {
   name: string;
   type: string | null;
 }
+
+// Mirrors: ch.sbb.polarion.extension.xml_repair.service.model.definitions.FieldDeclaration
+export interface FieldDeclaration {
+  position: number;
+  line: number;
+  attributes: Record<string, string>;
+  xml: string;
+  sameAsFirst: boolean;
+}
+
+// Mirrors: ch.sbb.polarion.extension.xml_repair.service.model.definitions.DeclarationDifference
+export interface DeclarationDifference {
+  attribute: string;
+  // One value per declaration, in their order; null where a declaration does not set the attribute.
+  values: (string | null)[];
+}
+
+// Mirrors: ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldDefinition
+export interface DuplicateFieldDefinition {
+  location: string;
+  fieldId: string;
+  identical: boolean;
+  declarations: FieldDeclaration[];
+  differences: DeclarationDifference[];
+  // Client-side annotation after repair
+  repairResult?: DuplicateFieldRepairResult;
+}
+
+// Mirrors: ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldsScanResult
+export interface DuplicateFieldsScanResult {
+  files: string[];
+  duplicates: DuplicateFieldDefinition[];
+  warnings: string[];
+}
+
+// Mirrors: ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldsRepairParams
+export interface DuplicateFieldsRepairParams {
+  projectId: string;
+  // removeDiffering: whether the declarations of this attribute are removed even when they differ from the first
+  duplicates: { location: string; fieldId: string; removeDiffering?: boolean }[];
+  // The default for the duplicates which do not say it themselves. The page always says it per attribute.
+  removeDiffering?: boolean;
+}
+
+// Mirrors: ch.sbb.polarion.extension.xml_repair.service.model.definitions.DuplicateFieldRepairResult
+export interface DuplicateFieldRepairResult {
+  location: string;
+  fieldId: string;
+  success: boolean;
+  removed: number;
+  kept: number;
+  message: string | null;
+}
