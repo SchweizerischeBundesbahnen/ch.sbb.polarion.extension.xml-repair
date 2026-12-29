@@ -794,7 +794,8 @@ class XmlRepairPolarionServiceTest {
 
     @Test
     void testUserCanModifyConfigurationAsksPolarionForTheProject() {
-        when(projectService.getProject("projectId")).thenReturn(mock(IProject.class));
+        IProject projectMock = mock(IProject.class);
+        when(projectService.getProject("projectId")).thenReturn(projectMock);
         ITrackerProject trackerProjectMock = mock(ITrackerProject.class);
         when(trackerService.getTrackerProject((IProject) any())).thenReturn(trackerProjectMock);
         IContextId contextIdMock = mock(IContextId.class);

@@ -1263,7 +1263,8 @@
           "values": {
             "description": "The value in each declaration, in the order of the declarations. Null where a declaration does not set it",
             "items": {
-              "description": "The value in each declaration, in the order of the declarations. Null where a declaration does not set it",
+              "description": "The value in one declaration, null if it does not set the attribute",
+              "nullable": true,
               "type": "string"
             },
             "type": "array"
