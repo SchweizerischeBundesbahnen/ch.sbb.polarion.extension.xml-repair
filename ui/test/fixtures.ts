@@ -1,4 +1,11 @@
-import type { EntityInfo, EntityType, Repairer, ScanResult } from '../src/types';
+import type {
+  CustomFieldDuplicateRepairResult,
+  CustomFieldDuplicatesScanResult,
+  EntityInfo,
+  EntityType,
+  Repairer,
+  ScanResult,
+} from '../src/types';
 
 // ---------------------------------------------------------------------------------------------------
 // Repairer fixtures = a verbatim mirror of the Java side, NOT invented data.
@@ -551,3 +558,64 @@ export const STRUCTURE_LINK_SCAN_RESULT: ScanResult = {
     },
   ],
 };
+
+// What GET /custom-field-duplicates returns for a project with two attributes declared twice in one
+// file: one repeated as it is, one repeated with another name, type and without "required".
+const REQUIREMENT_FIELDS = '/elibrary/.polarion/tracker/fields/requirement-custom-fields.xml';
+const TARGET_VERSION_XML = '<field id="targetVersion" name="Target Version" type="enum:@plan"/>';
+
+export const CUSTOM_FIELD_DUPLICATES_SCAN_RESULT: CustomFieldDuplicatesScanResult = {
+  files: ['/elibrary/.polarion/documents/fields/custom-fields.xml', REQUIREMENT_FIELDS],
+  duplicates: [
+    {
+      location: REQUIREMENT_FIELDS,
+      fieldId: 'targetVersion',
+      identical: true,
+      declarations: [
+        {
+          line: 3,
+          xml: TARGET_VERSION_XML,
+        },
+        {
+          line: 5,
+          xml: TARGET_VERSION_XML,
+        },
+      ],
+      differences: [],
+    },
+    {
+      location: REQUIREMENT_FIELDS,
+      fieldId: 'reqType',
+      identical: false,
+      declarations: [
+        {
+          line: 4,
+          xml: '<field id="reqType" name="Requirement Type" required="true" type="enum:reqtype"/>',
+        },
+        {
+          line: 6,
+          xml: '<field id="reqType" name="Req Type" type="string"/>',
+        },
+      ],
+      differences: [
+        { attribute: 'name', values: ['Requirement Type', 'Req Type'] },
+        { attribute: 'required', values: ['true', null] },
+        { attribute: 'type', values: ['enum:reqtype', 'string'] },
+      ],
+    },
+  ],
+  warnings: [],
+};
+
+/** The repair of both attributes without the option: the differing declaration of `reqType` is kept. */
+export const CUSTOM_FIELD_DUPLICATES_REPAIR_RESULT: CustomFieldDuplicateRepairResult[] = [
+  { location: REQUIREMENT_FIELDS, fieldId: 'targetVersion', success: true, removed: 1, message: null },
+  {
+    location: REQUIREMENT_FIELDS,
+    fieldId: 'reqType',
+    success: false,
+    removed: 0,
+
+    message: '1 subsequent declaration differs from the first one and was kept.',
+  },
+];

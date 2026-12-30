@@ -138,3 +138,50 @@ export interface EntityInfo {
   name: string;
   type: string | null;
 }
+
+// Mirrors: ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDeclaration
+export interface CustomFieldDeclaration {
+  line: number;
+  xml: string;
+}
+
+// Mirrors: ch.sbb.polarion.extension.xml_repair.service.model.duplicates.DeclarationDifference
+export interface DeclarationDifference {
+  attribute: string;
+  // One value per declaration, in their order; null where a declaration does not set the attribute.
+  values: (string | null)[];
+}
+
+// Mirrors: ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicate
+export interface CustomFieldDuplicate {
+  location: string;
+  fieldId: string;
+  identical: boolean;
+  declarations: CustomFieldDeclaration[];
+  differences: DeclarationDifference[];
+  // Client-side annotation after repair
+  repairResult?: CustomFieldDuplicateRepairResult;
+}
+
+// Mirrors: ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicatesScanResult
+export interface CustomFieldDuplicatesScanResult {
+  files: string[];
+  duplicates: CustomFieldDuplicate[];
+  warnings: string[];
+}
+
+// Mirrors: ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicatesRepairParams
+export interface CustomFieldDuplicatesRepairParams {
+  projectId: string;
+  // removeDiffering: whether the declarations of this custom field are removed even when they differ from the first
+  duplicates: { location: string; fieldId: string; removeDiffering?: boolean }[];
+}
+
+// Mirrors: ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicateRepairResult
+export interface CustomFieldDuplicateRepairResult {
+  location: string;
+  fieldId: string;
+  success: boolean;
+  removed: number;
+  message: string | null;
+}

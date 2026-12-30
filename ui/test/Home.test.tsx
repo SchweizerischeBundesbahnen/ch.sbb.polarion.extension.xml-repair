@@ -67,6 +67,7 @@ describe('Home page', () => {
 
     expect(linkButton('General checks')).toBeDefined();
     expect(linkButton('Purge outdated data')).toBeDefined();
+    expect(linkButton('Custom field duplicates')).toBeDefined();
     expect(document.body.textContent).toContain('Please select below what you wish to do');
   });
 

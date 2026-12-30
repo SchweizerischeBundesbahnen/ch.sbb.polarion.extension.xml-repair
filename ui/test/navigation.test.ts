@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { FEATURES, findFeature } from '../src/features';
-import { EXTENSION_LABEL, GENERAL_CHECKS, HOME, PURGE_OUTDATED_DATA, STRUCTURAL_LINK } from '../src/navigation';
+import {
+  CUSTOM_FIELD_DUPLICATES,
+  EXTENSION_LABEL,
+  GENERAL_CHECKS,
+  HOME,
+  PURGE_OUTDATED_DATA,
+  STRUCTURAL_LINK,
+} from '../src/navigation';
 
 // The node ids are a contract with the Java side: XmlRepairNavigationExtender puts these exact strings into
-// `?feature=` - HOME_FEATURE for the root node, GENERAL_CHECKS, STRUCTURAL_LINK and PURGE_OUTDATED_DATA for
-// the XmlRepairNavigationNodes below it - and Home appends them to the portal's topic path. The Java tests pin the
+// `?feature=` - HOME_FEATURE for the root node, GENERAL_CHECKS, STRUCTURAL_LINK, PURGE_OUTDATED_DATA and
+// CUSTOM_FIELD_DUPLICATES for the XmlRepairNavigationNodes below it - and Home appends them to the portal's topic path. The Java tests pin the
 // same literals from the other side, so changing one without the other fails here or there.
 
 describe('navigation node ids', () => {
@@ -13,10 +20,11 @@ describe('navigation node ids', () => {
     expect(GENERAL_CHECKS).toBe('general-checks');
     expect(STRUCTURAL_LINK).toBe('structural-link');
     expect(PURGE_OUTDATED_DATA).toBe('purge-outdated-data');
+    expect(CUSTOM_FIELD_DUPLICATES).toBe('custom-field-duplicates');
   });
 
   it('has a feature registered for every navigation node', () => {
-    for (const id of [HOME, GENERAL_CHECKS, STRUCTURAL_LINK, PURGE_OUTDATED_DATA]) {
+    for (const id of [HOME, GENERAL_CHECKS, STRUCTURAL_LINK, PURGE_OUTDATED_DATA, CUSTOM_FIELD_DUPLICATES]) {
       expect(findFeature(id), `no feature for node ${id}`).toBeDefined();
     }
   });
@@ -43,6 +51,8 @@ describe('findFeature', () => {
     expect(findFeature(STRUCTURAL_LINK)?.breadcrumbTitle).toBe('Structural link');
     expect(findFeature(STRUCTURAL_LINK)?.breadcrumbParent).toBe(EXTENSION_LABEL);
     expect(findFeature(PURGE_OUTDATED_DATA)?.breadcrumbParent).toBe(EXTENSION_LABEL);
+    expect(findFeature(CUSTOM_FIELD_DUPLICATES)?.breadcrumbTitle).toBe('Custom field duplicates');
+    expect(findFeature(CUSTOM_FIELD_DUPLICATES)?.breadcrumbParent).toBe(EXTENSION_LABEL);
     // The admin pages keep the extension's own label, so they name no breadcrumb of their own.
     expect(findFeature('about')?.breadcrumbTitle).toBeUndefined();
   });

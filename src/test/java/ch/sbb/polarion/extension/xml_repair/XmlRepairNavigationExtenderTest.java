@@ -56,7 +56,7 @@ class XmlRepairNavigationExtenderTest {
     void testGetRootNodes() {
         List<NavigationExtenderNode> rootNodes = extender.getRootNodes(contextId("myProject"));
 
-        assertEquals(List.of("general-checks", "structural-link", "purge-outdated-data"),
+        assertEquals(List.of("general-checks", "structural-link", "purge-outdated-data", "custom-field-duplicates"),
                 rootNodes.stream().map(NavigationExtenderNode::getId).toList());
     }
 
@@ -68,7 +68,8 @@ class XmlRepairNavigationExtenderTest {
     @CsvSource({
             "0, general-checks, General checks, general_checks.svg",
             "1, structural-link, Structural link, structural_link.svg",
-            "2, purge-outdated-data, Purge outdated data, purge.svg"
+            "2, purge-outdated-data, Purge outdated data, purge.svg",
+            "3, custom-field-duplicates, Custom field duplicates, custom_field_duplicates.svg"
     })
     void testRootNode(int index, String expectedId, String expectedLabel, String expectedIconFile) {
         NavigationExtenderNode node = extender.getRootNodes(contextId("myProject")).get(index);
