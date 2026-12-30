@@ -1256,27 +1256,10 @@
       "CustomFieldDeclaration": {
         "description": "One declaration of a custom field in a custom fields configuration file",
         "properties": {
-          "attributes": {
-            "additionalProperties": {
-              "description": "The attributes of the declaration, by name",
-              "type": "string"
-            },
-            "description": "The attributes of the declaration, by name",
-            "type": "object"
-          },
           "line": {
             "description": "Line of the file the declaration starts at, starting at 1",
             "format": "int32",
             "type": "integer"
-          },
-          "position": {
-            "description": "Position of the declaration among the field declarations of the file, starting at 1",
-            "format": "int32",
-            "type": "integer"
-          },
-          "sameAsFirst": {
-            "description": "Whether the declaration is the same as the first one of this field",
-            "type": "boolean"
           },
           "xml": {
             "description": "The declaration as it is written in the file",
@@ -1284,10 +1267,7 @@
           }
         },
         "required": [
-          "attributes",
           "line",
-          "position",
-          "sameAsFirst",
           "xml"
         ],
         "type": "object"
@@ -1343,7 +1323,8 @@
             "type": "string"
           },
           "removeDiffering": {
-            "description": "Whether to remove the subsequent declarations of this field even when they differ from the first one. Not set: as 'removeDiffering' of the request says",
+            "default": false,
+            "description": "Whether to remove the subsequent declarations of this field even when they differ from the first one",
             "type": "boolean"
           }
         },
@@ -1359,11 +1340,6 @@
           "fieldId": {
             "description": "The id of the custom field",
             "type": "string"
-          },
-          "kept": {
-            "description": "How many subsequent declarations were kept: those which differ from the first one, and the last one if removing it would let a differing one take over",
-            "format": "int32",
-            "type": "integer"
           },
           "location": {
             "description": "Repository path of the configuration file",
@@ -1386,7 +1362,6 @@
         },
         "required": [
           "fieldId",
-          "kept",
           "location",
           "removed",
           "success"
@@ -1405,11 +1380,6 @@
           "projectId": {
             "description": "Project ID",
             "type": "string"
-          },
-          "removeDiffering": {
-            "default": false,
-            "description": "Whether to remove the subsequent declarations even when they differ from the first one. Applies to the duplicates which do not say it themselves",
-            "type": "boolean"
           }
         },
         "required": [

@@ -198,7 +198,7 @@ describe('Custom field duplicates page', () => {
         ...REPAIR,
         json: [
           CUSTOM_FIELD_DUPLICATES_REPAIR_RESULT[0],
-          { ...CUSTOM_FIELD_DUPLICATES_REPAIR_RESULT[1], success: true, removed: 1, kept: 0, message: null },
+          { ...CUSTOM_FIELD_DUPLICATES_REPAIR_RESULT[1], success: true, removed: 1, message: null },
         ],
       },
     ]);
@@ -216,7 +216,6 @@ describe('Custom field duplicates page', () => {
       ['targetVersion', false],
       ['reqType', true],
     ]);
-    expect(body.removeDiffering).toBeUndefined();
     // a repaired custom field has no declarations left to decide about
     expect(document.querySelector('input[aria-label="Remove even though they differ: reqType"]')).toBeNull();
   });

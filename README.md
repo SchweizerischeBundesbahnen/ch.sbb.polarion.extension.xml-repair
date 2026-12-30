@@ -129,9 +129,9 @@ Polarion applies the last declaration of a custom field. Removing declarations w
 the custom field is defined: the first declaration takes over. Compare the differences of the row before ticking
 its option.
 
-The repair removes the lines of the declarations and leaves the rest of the file as it is; each changed file
-becomes one revision. It obeys the `Repair Authorization` setting below, and the user also needs the Polarion
-permission to modify the administration of the project.
+The repair removes the lines of the declarations and leaves the rest of the file as it is; all files changed by
+one repair become one revision. It obeys the `Repair Authorization` setting below, and the user also needs the
+Polarion permission to modify the administration of the project.
 
 ## Extension Configuration
 

@@ -573,18 +573,12 @@ export const CUSTOM_FIELD_DUPLICATES_SCAN_RESULT: CustomFieldDuplicatesScanResul
       identical: true,
       declarations: [
         {
-          position: 1,
           line: 3,
-          attributes: { id: 'targetVersion', name: 'Target Version', type: 'enum:@plan' },
           xml: TARGET_VERSION_XML,
-          sameAsFirst: true,
         },
         {
-          position: 3,
           line: 5,
-          attributes: { id: 'targetVersion', name: 'Target Version', type: 'enum:@plan' },
           xml: TARGET_VERSION_XML,
-          sameAsFirst: true,
         },
       ],
       differences: [],
@@ -595,18 +589,12 @@ export const CUSTOM_FIELD_DUPLICATES_SCAN_RESULT: CustomFieldDuplicatesScanResul
       identical: false,
       declarations: [
         {
-          position: 2,
           line: 4,
-          attributes: { id: 'reqType', name: 'Requirement Type', required: 'true', type: 'enum:reqtype' },
           xml: '<field id="reqType" name="Requirement Type" required="true" type="enum:reqtype"/>',
-          sameAsFirst: true,
         },
         {
-          position: 4,
           line: 6,
-          attributes: { id: 'reqType', name: 'Req Type', type: 'string' },
           xml: '<field id="reqType" name="Req Type" type="string"/>',
-          sameAsFirst: false,
         },
       ],
       differences: [
@@ -621,13 +609,13 @@ export const CUSTOM_FIELD_DUPLICATES_SCAN_RESULT: CustomFieldDuplicatesScanResul
 
 /** The repair of both attributes without the option: the differing declaration of `reqType` is kept. */
 export const CUSTOM_FIELD_DUPLICATES_REPAIR_RESULT: CustomFieldDuplicateRepairResult[] = [
-  { location: REQUIREMENT_FIELDS, fieldId: 'targetVersion', success: true, removed: 1, kept: 0, message: null },
+  { location: REQUIREMENT_FIELDS, fieldId: 'targetVersion', success: true, removed: 1, message: null },
   {
     location: REQUIREMENT_FIELDS,
     fieldId: 'reqType',
     success: false,
     removed: 0,
-    kept: 1,
+
     message: '1 subsequent declaration differs from the first one and was kept.',
   },
 ];

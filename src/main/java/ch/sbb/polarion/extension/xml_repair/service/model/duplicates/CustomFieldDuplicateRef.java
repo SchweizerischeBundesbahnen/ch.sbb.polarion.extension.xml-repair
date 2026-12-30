@@ -17,11 +17,11 @@ public class CustomFieldDuplicateRef {
     @Schema(description = "The id of the custom field", requiredMode = Schema.RequiredMode.REQUIRED)
     private String fieldId;
 
-    @Schema(description = "Whether to remove the subsequent declarations of this field even when they differ from the first one. Not set: as 'removeDiffering' of the request says")
-    private Boolean removeDiffering;
+    @Schema(description = "Whether to remove the subsequent declarations of this field even when they differ from the first one", defaultValue = "false")
+    private boolean removeDiffering;
 
     public CustomFieldDuplicateRef(String location, String fieldId) {
-        this(location, fieldId, null);
+        this(location, fieldId, false);
     }
 
 }

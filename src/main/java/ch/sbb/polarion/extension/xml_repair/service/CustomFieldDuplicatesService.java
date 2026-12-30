@@ -109,9 +109,8 @@ public class CustomFieldDuplicatesService {
         // Per file: the fields to repair, each with whether its differing declarations are removed too.
         Map<String, Map<String, Boolean>> fieldsByFile = new LinkedHashMap<>();
         for (CustomFieldDuplicateRef ref : params.getDuplicates()) {
-            boolean removeDiffering = ref.getRemoveDiffering() != null ? ref.getRemoveDiffering() : params.isRemoveDiffering();
             // A field named twice loses its differing declarations only if every mention asks for it.
-            fieldsByFile.computeIfAbsent(ref.getLocation(), location -> new LinkedHashMap<>()).merge(ref.getFieldId(), removeDiffering, Boolean::logicalAnd);
+            fieldsByFile.computeIfAbsent(ref.getLocation(), location -> new LinkedHashMap<>()).merge(ref.getFieldId(), ref.isRemoveDiffering(), Boolean::logicalAnd);
         }
 
         Map<CustomFieldDuplicateRef, CustomFieldDuplicateRepairResult> results = new LinkedHashMap<>();
@@ -173,7 +172,7 @@ public class CustomFieldDuplicatesService {
     }
 
     private @NotNull List<CustomFieldDuplicateRepairResult> failed(@NotNull String path, @NotNull List<String> fieldIds, @NotNull String message) {
-        return fieldIds.stream().distinct().map(fieldId -> new CustomFieldDuplicateRepairResult(path, fieldId, false, 0, 0, message)).toList();
+        return fieldIds.stream().distinct().map(fieldId -> new CustomFieldDuplicateRepairResult(path, fieldId, false, 0, message)).toList();
     }
 
     /**

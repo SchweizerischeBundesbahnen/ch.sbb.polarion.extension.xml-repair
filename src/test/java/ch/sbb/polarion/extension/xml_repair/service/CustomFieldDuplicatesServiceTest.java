@@ -154,8 +154,8 @@ class CustomFieldDuplicatesServiceTest {
         return new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static CustomFieldDuplicatesRepairParams params(String projectId, boolean removeDiffering, CustomFieldDuplicateRef... refs) {
-        return new CustomFieldDuplicatesRepairParams(projectId, Arrays.asList(refs), removeDiffering);
+    private static CustomFieldDuplicatesRepairParams params(String projectId, CustomFieldDuplicateRef... refs) {
+        return new CustomFieldDuplicatesRepairParams(projectId, Arrays.asList(refs));
     }
 
     @Test
@@ -214,7 +214,7 @@ class CustomFieldDuplicatesServiceTest {
 
         for (String projectId : Arrays.asList(null, "", " ")) {
             assertThrows(IllegalArgumentException.class, () -> service.scan(projectId));
-            CustomFieldDuplicatesRepairParams params = params(projectId, true, new CustomFieldDuplicateRef(WORK_ITEM_FIELDS, "a"));
+            CustomFieldDuplicatesRepairParams params = params(projectId, new CustomFieldDuplicateRef(WORK_ITEM_FIELDS, "a", true));
             assertThrows(IllegalArgumentException.class, () -> service.repair(params));
         }
         verify(connection, never()).setContent(any(), any());
@@ -238,11 +238,11 @@ class CustomFieldDuplicatesServiceTest {
         String path = PROJECT_ROOT + REQUIREMENT_FIELDS;
         files.put(path, DUPLICATED);
 
-        List<CustomFieldDuplicateRepairResult> results = service.repair(params(PROJECT_ID, false, new CustomFieldDuplicateRef(path, "a"), new CustomFieldDuplicateRef(path, "b")));
+        List<CustomFieldDuplicateRepairResult> results = service.repair(params(PROJECT_ID, new CustomFieldDuplicateRef(path, "a"), new CustomFieldDuplicateRef(path, "b")));
 
         assertEquals(List.of(
-                new CustomFieldDuplicateRepairResult(path, "a", true, 1, 0, null),
-                new CustomFieldDuplicateRepairResult(path, "b", false, 0, 1, "1 subsequent declaration differs from the first one and was kept.")
+                new CustomFieldDuplicateRepairResult(path, "a", true, 1, null),
+                new CustomFieldDuplicateRepairResult(path, "b", false, 0, "1 subsequent declaration differs from the first one and was kept.")
         ), results);
         ArgumentCaptor<InputStream> written = ArgumentCaptor.forClass(InputStream.class);
         verify(connection).setContent(eq(Location.getLocationWithRepository("default", path)), written.capture());
@@ -261,9 +261,9 @@ class CustomFieldDuplicatesServiceTest {
         String path = PROJECT_ROOT + REQUIREMENT_FIELDS;
         files.put(path, DUPLICATED);
 
-        List<CustomFieldDuplicateRepairResult> results = service.repair(params(PROJECT_ID, true, new CustomFieldDuplicateRef(path, "b")));
+        List<CustomFieldDuplicateRepairResult> results = service.repair(params(PROJECT_ID, new CustomFieldDuplicateRef(path, "b", true)));
 
-        assertEquals(List.of(new CustomFieldDuplicateRepairResult(path, "b", true, 1, 0, null)), results);
+        assertEquals(List.of(new CustomFieldDuplicateRepairResult(path, "b", true, 1, null)), results);
         ArgumentCaptor<InputStream> written = ArgumentCaptor.forClass(InputStream.class);
         verify(connection).setContent(any(), written.capture());
         assertFalse(new String(written.getValue().readAllBytes(), StandardCharsets.UTF_8).contains("Other"));
@@ -283,32 +283,21 @@ class CustomFieldDuplicatesServiceTest {
                 </fields>
                 """);
 
-        // the request says "remove", 'c' says "keep" for itself, 'b' says "remove" and 'd' says nothing
-        List<CustomFieldDuplicateRepairResult> results = service.repair(params(PROJECT_ID, true,
+        // 'b' says "remove", 'c' says "keep" and 'd' says nothing, which keeps
+        List<CustomFieldDuplicateRepairResult> results = service.repair(params(PROJECT_ID,
                 new CustomFieldDuplicateRef(path, "b", true), new CustomFieldDuplicateRef(path, "c", false), new CustomFieldDuplicateRef(path, "d")));
 
         assertEquals(List.of(
-                new CustomFieldDuplicateRepairResult(path, "b", true, 1, 0, null),
-                new CustomFieldDuplicateRepairResult(path, "c", false, 0, 1, "1 subsequent declaration differs from the first one and was kept."),
-                new CustomFieldDuplicateRepairResult(path, "d", true, 1, 0, null)
+                new CustomFieldDuplicateRepairResult(path, "b", true, 1, null),
+                new CustomFieldDuplicateRepairResult(path, "c", false, 0, "1 subsequent declaration differs from the first one and was kept."),
+                new CustomFieldDuplicateRepairResult(path, "d", false, 0, "1 subsequent declaration differs from the first one and was kept.")
         ), results);
         ArgumentCaptor<InputStream> written = ArgumentCaptor.forClass(InputStream.class);
         verify(connection).setContent(any(), written.capture());
         String content = new String(written.getValue().readAllBytes(), StandardCharsets.UTF_8);
         assertFalse(content.contains("Other B"));
         assertTrue(content.contains("Other C"));
-        assertFalse(content.contains("Other D"));
-    }
-
-    @Test
-    void testRepairOfOneFieldOverridesTheRequestDefault() {
-        String path = PROJECT_ROOT + REQUIREMENT_FIELDS;
-        files.put(path, DUPLICATED);
-
-        List<CustomFieldDuplicateRepairResult> results = service.repair(params(PROJECT_ID, false, new CustomFieldDuplicateRef(path, "b", true)));
-
-        assertEquals(List.of(new CustomFieldDuplicateRepairResult(path, "b", true, 1, 0, null)), results);
-        verify(connection).setContent(any(), any());
+        assertTrue(content.contains("Other D"));
     }
 
     @Test
@@ -316,7 +305,7 @@ class CustomFieldDuplicatesServiceTest {
         String path = PROJECT_ROOT + REQUIREMENT_FIELDS;
         files.put(path, DUPLICATED);
 
-        List<CustomFieldDuplicateRepairResult> results = service.repair(params(PROJECT_ID, false, new CustomFieldDuplicateRef(path, "b", true), new CustomFieldDuplicateRef(path, "b", false)));
+        List<CustomFieldDuplicateRepairResult> results = service.repair(params(PROJECT_ID, new CustomFieldDuplicateRef(path, "b", true), new CustomFieldDuplicateRef(path, "b", false)));
 
         assertEquals(2, results.size());
         assertFalse(results.get(0).success());
@@ -329,7 +318,7 @@ class CustomFieldDuplicatesServiceTest {
         String path = PROJECT_ROOT + REQUIREMENT_FIELDS;
         files.put(path, DUPLICATED);
 
-        List<CustomFieldDuplicateRepairResult> results = service.repair(params(PROJECT_ID, false, new CustomFieldDuplicateRef(path, "b"), new CustomFieldDuplicateRef(path, "gone")));
+        List<CustomFieldDuplicateRepairResult> results = service.repair(params(PROJECT_ID, new CustomFieldDuplicateRef(path, "b"), new CustomFieldDuplicateRef(path, "gone")));
 
         assertFalse(results.get(0).success());
         assertFalse(results.get(1).success());
@@ -341,9 +330,9 @@ class CustomFieldDuplicatesServiceTest {
         files.put(WORK_ITEM_FIELDS, DUPLICATED);
         files.put(PROJECT_ROOT + "/.polarion/tracker/fields/enumeration.xml", DUPLICATED);
 
-        List<CustomFieldDuplicateRepairResult> results = service.repair(params(PROJECT_ID, true,
-                new CustomFieldDuplicateRef(WORK_ITEM_FIELDS, "a"),
-                new CustomFieldDuplicateRef(PROJECT_ROOT + "/.polarion/tracker/fields/enumeration.xml", "a")));
+        List<CustomFieldDuplicateRepairResult> results = service.repair(params(PROJECT_ID,
+                new CustomFieldDuplicateRef(WORK_ITEM_FIELDS, "a", true),
+                new CustomFieldDuplicateRef(PROJECT_ROOT + "/.polarion/tracker/fields/enumeration.xml", "a", true)));
 
         assertEquals(2, results.size());
         results.forEach(result -> {
@@ -359,9 +348,9 @@ class CustomFieldDuplicatesServiceTest {
         files.put(path, DUPLICATED);
         doThrow(new IllegalStateException("no write access")).when(connection).setContent(any(), any());
 
-        List<CustomFieldDuplicateRepairResult> results = service.repair(params(PROJECT_ID, false, new CustomFieldDuplicateRef(path, "a")));
+        List<CustomFieldDuplicateRepairResult> results = service.repair(params(PROJECT_ID, new CustomFieldDuplicateRef(path, "a")));
 
-        assertEquals(List.of(new CustomFieldDuplicateRepairResult(path, "a", false, 0, 0, "Error during repair: no write access")), results);
+        assertEquals(List.of(new CustomFieldDuplicateRepairResult(path, "a", false, 0, "Error during repair: no write access")), results);
     }
 
     @Test
@@ -376,8 +365,8 @@ class CustomFieldDuplicatesServiceTest {
         assertTrue(result.duplicates().isEmpty());
         assertEquals(List.of(path + ": The file is not encoded in UTF-8"), result.warnings());
 
-        List<CustomFieldDuplicateRepairResult> results = service.repair(params(PROJECT_ID, false, new CustomFieldDuplicateRef(path, "a")));
-        assertEquals(List.of(new CustomFieldDuplicateRepairResult(path, "a", false, 0, 0, "Error during repair: The file is not encoded in UTF-8")), results);
+        List<CustomFieldDuplicateRepairResult> results = service.repair(params(PROJECT_ID, new CustomFieldDuplicateRef(path, "a")));
+        assertEquals(List.of(new CustomFieldDuplicateRepairResult(path, "a", false, 0, "Error during repair: The file is not encoded in UTF-8")), results);
         verify(connection, never()).setContent(any(), any());
     }
 
@@ -385,7 +374,7 @@ class CustomFieldDuplicatesServiceTest {
     void testRepairNeedsAuthorization() {
         when(polarionService.userAuthorizedForRepair(PROJECT_ID)).thenReturn(false);
 
-        CustomFieldDuplicatesRepairParams projectParams = params(PROJECT_ID, false);
+        CustomFieldDuplicatesRepairParams projectParams = params(PROJECT_ID);
         assertEquals(XmlRepairPolarionService.MSG_NOT_AUTHORIZED_BY_ADMIN, assertThrows(UnauthorizedException.class, () -> service.repair(projectParams)).getMessage());
         verify(connection, never()).setContent(any(), any());
     }
@@ -396,7 +385,7 @@ class CustomFieldDuplicatesServiceTest {
         files.put(path, DUPLICATED);
         when(polarionService.userCanModifyConfiguration(PROJECT_ID)).thenReturn(false);
 
-        CustomFieldDuplicatesRepairParams params = params(PROJECT_ID, false, new CustomFieldDuplicateRef(path, "a"));
+        CustomFieldDuplicatesRepairParams params = params(PROJECT_ID, new CustomFieldDuplicateRef(path, "a"));
         assertEquals(CustomFieldDuplicatesService.MSG_NO_CONFIGURATION_PERMISSION, assertThrows(UnauthorizedException.class, () -> service.repair(params)).getMessage());
         verify(connection, never()).setContent(any(), any());
     }
@@ -412,13 +401,13 @@ class CustomFieldDuplicatesServiceTest {
 
     @Test
     void testRepairRefusesIncompleteReferences() {
-        CustomFieldDuplicatesRepairParams withoutList = new CustomFieldDuplicatesRepairParams(PROJECT_ID, null, false);
+        CustomFieldDuplicatesRepairParams withoutList = new CustomFieldDuplicatesRepairParams(PROJECT_ID, null);
         assertThrows(IllegalArgumentException.class, () -> service.repair(withoutList));
-        CustomFieldDuplicatesRepairParams withoutFieldId = params(PROJECT_ID, false, new CustomFieldDuplicateRef("/file", null));
+        CustomFieldDuplicatesRepairParams withoutFieldId = params(PROJECT_ID, new CustomFieldDuplicateRef("/file", null));
         assertThrows(IllegalArgumentException.class, () -> service.repair(withoutFieldId));
-        CustomFieldDuplicatesRepairParams withoutLocation = params(PROJECT_ID, false, new CustomFieldDuplicateRef(null, "a"));
+        CustomFieldDuplicatesRepairParams withoutLocation = params(PROJECT_ID, new CustomFieldDuplicateRef(null, "a"));
         assertThrows(IllegalArgumentException.class, () -> service.repair(withoutLocation));
-        CustomFieldDuplicatesRepairParams withNull = params(PROJECT_ID, false, (CustomFieldDuplicateRef) null);
+        CustomFieldDuplicatesRepairParams withNull = params(PROJECT_ID, (CustomFieldDuplicateRef) null);
         assertThrows(IllegalArgumentException.class, () -> service.repair(withNull));
     }
 

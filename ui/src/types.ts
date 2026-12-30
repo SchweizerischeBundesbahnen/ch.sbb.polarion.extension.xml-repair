@@ -141,11 +141,8 @@ export interface EntityInfo {
 
 // Mirrors: ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDeclaration
 export interface CustomFieldDeclaration {
-  position: number;
   line: number;
-  attributes: Record<string, string>;
   xml: string;
-  sameAsFirst: boolean;
 }
 
 // Mirrors: ch.sbb.polarion.extension.xml_repair.service.model.duplicates.DeclarationDifference
@@ -176,10 +173,8 @@ export interface CustomFieldDuplicatesScanResult {
 // Mirrors: ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicatesRepairParams
 export interface CustomFieldDuplicatesRepairParams {
   projectId: string;
-  // removeDiffering: whether the declarations of this attribute are removed even when they differ from the first
+  // removeDiffering: whether the declarations of this custom field are removed even when they differ from the first
   duplicates: { location: string; fieldId: string; removeDiffering?: boolean }[];
-  // The default for the duplicates which do not say it themselves. The page always says it per attribute.
-  removeDiffering?: boolean;
 }
 
 // Mirrors: ch.sbb.polarion.extension.xml_repair.service.model.duplicates.CustomFieldDuplicateRepairResult
@@ -188,6 +183,5 @@ export interface CustomFieldDuplicateRepairResult {
   fieldId: string;
   success: boolean;
   removed: number;
-  kept: number;
   message: string | null;
 }

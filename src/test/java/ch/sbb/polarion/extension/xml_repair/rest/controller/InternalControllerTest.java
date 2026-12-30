@@ -92,8 +92,8 @@ class InternalControllerTest {
 
     @Test
     void testRepairCustomFieldDuplicatesRunsInWriteTransaction() {
-        CustomFieldDuplicatesRepairParams params = new CustomFieldDuplicatesRepairParams("elibrary", List.of(), true);
-        List<CustomFieldDuplicateRepairResult> results = List.of(new CustomFieldDuplicateRepairResult("/file", "field", true, 1, 0, null));
+        CustomFieldDuplicatesRepairParams params = new CustomFieldDuplicatesRepairParams("elibrary", List.of());
+        List<CustomFieldDuplicateRepairResult> results = List.of(new CustomFieldDuplicateRepairResult("/file", "field", true, 1, null));
         when(customFieldDuplicatesService.repair(params)).thenReturn(results);
 
         try (MockedStatic<TransactionalExecutor> executor = mockStatic(TransactionalExecutor.class)) {
@@ -116,7 +116,7 @@ class InternalControllerTest {
             executor.when(() -> TransactionalExecutor.executeInWriteTransaction(any()))
                     .thenAnswer(invocation -> invocation.<RunnableInWriteTransaction<?>>getArgument(0).run(mock(WriteTransaction.class)));
 
-            CustomFieldDuplicatesRepairParams params = new CustomFieldDuplicatesRepairParams("elibrary", List.of(), false);
+            CustomFieldDuplicatesRepairParams params = new CustomFieldDuplicatesRepairParams("elibrary", List.of());
             assertThrows(ch.sbb.polarion.extension.generic.rest.exception.UnauthorizedException.class, () -> defaultController.repairCustomFieldDuplicates(params));
         }
     }

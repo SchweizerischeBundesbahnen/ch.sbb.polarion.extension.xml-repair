@@ -74,13 +74,9 @@ class CustomFieldDuplicatesRepairerTest {
         assertTrue(duplicate.identical());
         assertTrue(duplicate.differences().isEmpty());
         assertEquals(2, duplicate.declarations().size());
-        assertEquals(1, duplicate.declarations().get(0).position());
         assertEquals(3, duplicate.declarations().get(0).line());
-        assertEquals(3, duplicate.declarations().get(1).position());
         assertEquals(5, duplicate.declarations().get(1).line());
         assertEquals(TARGET_VERSION, duplicate.declarations().get(1).xml());
-        assertEquals("Target Version", duplicate.declarations().get(1).attributes().get("name"));
-        assertTrue(duplicate.declarations().get(1).sameAsFirst());
     }
 
     @Test
@@ -101,7 +97,6 @@ class CustomFieldDuplicatesRepairerTest {
         CustomFieldDuplicate duplicate = duplicates.get(0);
         assertEquals("reqType", duplicate.fieldId());
         assertFalse(duplicate.identical());
-        assertFalse(duplicate.declarations().get(1).sameAsFirst());
         assertEquals(List.of(
                 new DeclarationDifference("name", List.of("Requirement Type", "Req Type")),
                 new DeclarationDifference("required", Arrays.asList("true", null)),
@@ -120,17 +115,14 @@ class CustomFieldDuplicatesRepairerTest {
         assertEquals(1, duplicates.size());
         assertEquals(List.of(new DeclarationDifference(DeclarationDifference.NESTED_CONTENT,
                 Arrays.asList("<parameter name=\"a\" value=\"1\"/>", "<parameter name=\"a\" value=\"2\"/>", null))), duplicates.get(0).differences());
-        assertEquals(2, duplicates.get(0).declarations().get(1).position());
         assertEquals(6, duplicates.get(0).declarations().get(1).line());
     }
 
     @Test
-    void testOnlyDeclarationsEqualToTheFirstAreMarkedSame() {
+    void testOneDifferingDeclarationIsEnoughToDiffer() {
         List<CustomFieldDuplicate> duplicates = repairer.scan(LOCATION, file(REQ_TYPE, REQ_TYPE_OTHER, REQ_TYPE));
 
         assertFalse(duplicates.get(0).identical());
-        assertFalse(duplicates.get(0).declarations().get(1).sameAsFirst());
-        assertTrue(duplicates.get(0).declarations().get(2).sameAsFirst());
     }
 
     @Test
@@ -153,7 +145,7 @@ class CustomFieldDuplicatesRepairerTest {
 
         assertEquals(file(TARGET_VERSION, REQ_TYPE), outcome.xml());
         assertTrue(outcome.changed(xml));
-        assertEquals(List.of(new CustomFieldDuplicateRepairResult(LOCATION, "targetVersion", true, 1, 0, null)), outcome.results());
+        assertEquals(List.of(new CustomFieldDuplicateRepairResult(LOCATION, "targetVersion", true, 1, null)), outcome.results());
         assertTrue(repairer.scan(LOCATION, outcome.xml()).isEmpty());
     }
 
@@ -168,7 +160,6 @@ class CustomFieldDuplicatesRepairerTest {
         CustomFieldDuplicateRepairResult result = outcome.results().get(0);
         assertFalse(result.success());
         assertEquals(0, result.removed());
-        assertEquals(1, result.kept());
         assertEquals("1 subsequent declaration differs from the first one and was kept.", result.message());
     }
 
@@ -182,7 +173,6 @@ class CustomFieldDuplicatesRepairerTest {
         CustomFieldDuplicateRepairResult result = outcome.results().get(0);
         assertFalse(result.success());
         assertEquals(1, result.removed());
-        assertEquals(2, result.kept());
         assertEquals("2 subsequent declarations differ from the first one and were kept.", result.message());
     }
 
@@ -194,7 +184,7 @@ class CustomFieldDuplicatesRepairerTest {
 
         // Polarion applies the last one: without it the differing one would define the field
         assertEquals(file(REQ_TYPE, REQ_TYPE_OTHER, REQ_TYPE), outcome.xml());
-        assertEquals(List.of(new CustomFieldDuplicateRepairResult(LOCATION, "reqType", false, 1, 2,
+        assertEquals(List.of(new CustomFieldDuplicateRepairResult(LOCATION, "reqType", false, 1,
                 "1 subsequent declaration differs from the first one and was kept. The last declaration was kept too, it is the one Polarion applies.")), outcome.results());
     }
 
@@ -202,18 +192,16 @@ class CustomFieldDuplicatesRepairerTest {
     void testDeclarationsAreNotComparedByTheirPrintedForm() {
         String xml = file("<field id=\"a\" name=\"A, type=string\"/>", "<field id=\"a\" name=\"A\" type=\"string\"/>");
 
-        assertFalse(repairer.scan(LOCATION, xml).get(0).declarations().get(1).sameAsFirst());
+        assertFalse(repairer.scan(LOCATION, xml).get(0).identical());
         assertEquals(xml, repairer.repair(LOCATION, xml, List.of("a"), false).xml());
     }
 
     @Test
     void testNestedTextIsCompared() {
-        String xml = file("<field id=\"a\">x<b/>y</field>", "<field id=\"a\"> x <b/><![CDATA[y]]></field>", "<field id=\"a\">x<b/>z</field>");
+        String first = "<field id=\"a\">x<b/>y</field>";
 
-        CustomFieldDuplicate duplicate = repairer.scan(LOCATION, xml).get(0);
-
-        assertTrue(duplicate.declarations().get(1).sameAsFirst());
-        assertFalse(duplicate.declarations().get(2).sameAsFirst());
+        assertTrue(repairer.scan(LOCATION, file(first, "<field id=\"a\"> x <b/><![CDATA[y]]></field>")).get(0).identical());
+        assertFalse(repairer.scan(LOCATION, file(first, "<field id=\"a\">x<b/>z</field>")).get(0).identical());
     }
 
     @Test
@@ -231,7 +219,7 @@ class CustomFieldDuplicatesRepairerTest {
         CustomFieldDuplicatesRepairer.Outcome outcome = repairer.repair(LOCATION, xml, List.of("reqType"), true);
 
         assertEquals(file(REQ_TYPE, TARGET_VERSION), outcome.xml());
-        assertEquals(List.of(new CustomFieldDuplicateRepairResult(LOCATION, "reqType", true, 2, 0, null)), outcome.results());
+        assertEquals(List.of(new CustomFieldDuplicateRepairResult(LOCATION, "reqType", true, 2, null)), outcome.results());
     }
 
     @Test

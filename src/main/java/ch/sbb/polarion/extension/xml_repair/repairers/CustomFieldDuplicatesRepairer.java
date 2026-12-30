@@ -83,7 +83,7 @@ public class CustomFieldDuplicatesRepairer {
     }
 
     /** One {@code field} element: its place in the text, and a form that is equal for equal declarations. */
-    private record Declaration(@NotNull Element element, int position, @NotNull TextRange range, @Nullable String id, @NotNull Canonical canonical) {
+    private record Declaration(@NotNull Element element, @NotNull TextRange range, @Nullable String id, @NotNull Canonical canonical) {
     }
 
     /**
@@ -112,11 +112,8 @@ public class CustomFieldDuplicatesRepairer {
         List<CustomFieldDuplicate> duplicates = new ArrayList<>();
         for (Map.Entry<String, List<Declaration>> entry : findDuplicates(readDeclarations(xml)).entrySet()) {
             List<Declaration> declarations = entry.getValue();
-            Declaration first = declarations.get(0);
             List<CustomFieldDeclaration> fieldDeclarations = declarations.stream()
-                    .map(declaration -> new CustomFieldDeclaration(declaration.position(), lineOf(xml, declaration.range().start()),
-                            attributesOf(declaration.element()), declaration.range().of(xml),
-                            declaration.canonical().equals(first.canonical())))
+                    .map(declaration -> new CustomFieldDeclaration(lineOf(xml, declaration.range().start()), declaration.range().of(xml)))
                     .toList();
             List<DeclarationDifference> differences = findDifferences(xml, declarations);
             duplicates.add(new CustomFieldDuplicate(location, entry.getKey(), differences.isEmpty(), fieldDeclarations, differences));
@@ -164,7 +161,7 @@ public class CustomFieldDuplicatesRepairer {
             boolean removeDiffering = Boolean.TRUE.equals(field.getValue());
             List<Declaration> fieldDeclarations = duplicates.get(fieldId);
             if (fieldDeclarations == null) {
-                results.add(new CustomFieldDuplicateRepairResult(location, fieldId, false, 0, 0,
+                results.add(new CustomFieldDuplicateRepairResult(location, fieldId, false, 0,
                         "Issue does not exist anymore, possibly it was already fixed."));
                 continue;
             }
@@ -181,8 +178,7 @@ public class CustomFieldDuplicatesRepairer {
                     removed++;
                 }
             }
-            int kept = subsequent.size() - removed;
-            results.add(new CustomFieldDuplicateRepairResult(location, fieldId, kept == 0, removed, kept, keptMessage(differing, lastKeptInEffect)));
+            results.add(new CustomFieldDuplicateRepairResult(location, fieldId, removed == subsequent.size(), removed, keptMessage(differing, lastKeptInEffect)));
         }
 
         String repaired = remove(xml, toRemove);
@@ -264,7 +260,7 @@ public class CustomFieldDuplicatesRepairer {
         for (int i = 0; i < elements.size(); i++) {
             Element element = elements.get(i);
             String id = element.hasAttribute(ATTR_ID) ? element.getAttribute(ATTR_ID) : null;
-            declarations.add(new Declaration(element, i + 1, ranges.get(i), id, canonical(element)));
+            declarations.add(new Declaration(element, ranges.get(i), id, canonical(element)));
         }
         return declarations;
     }
